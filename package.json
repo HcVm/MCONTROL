@@ -1,0 +1,16 @@
+{
+  "name": "mission-control",
+  "version": "1.0.0",
+  "description": "Custom Git & Database Workflow Manager / Mission Control",
+  "main": "server/dist/index.js",
+  "scripts": {
+    "install:all": "pnpm install && pnpm -C server install && pnpm -C client install",
+    "dev:server": "pnpm -C server dev",
+    "dev:client": "pnpm -C client dev",
+    "dev": "npx concurrently \"pnpm dev:server\" \"pnpm dev:client\""
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
