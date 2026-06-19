@@ -1,6 +1,6 @@
-# Mission Control 🚀
+# MCONTROL 🚀
 
-Mission Control is a low-latency, console-free developer cockpit designed to centralize and automate local workspace utilities. It eliminates terminal friction for Git management, package scripts orchestration, database introspection, environment profiles parity auditing, and Docker container telemetry, wrapped in a premium glassmorphic interface.
+MCONTROL is a low-latency, console-free developer cockpit designed to centralize and automate local workspace utilities. It eliminates terminal friction for Git management, package scripts orchestration, database introspection, environment profiles parity auditing, and Docker container telemetry, wrapped in a premium glassmorphic interface.
 
 ---
 
