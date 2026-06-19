@@ -138,4 +138,82 @@ export class MongoDBDriver implements DatabaseDriver {
 
     return { tables };
   }
+
+  async executeQuery(sql: string): Promise<{ columns: string[]; rows: any[] }> {
+    if (!this.db) throw new Error('Not connected to MongoDB');
+    
+    const trimmed = sql.trim();
+    let collectionName = '';
+    
+    if (trimmed.startsWith('db.') && trimmed.includes('.find')) {
+      const match = trimmed.match(/db\.([\w.-]+)\.find/);
+      if (match) collectionName = match[1];
+    } else if (trimmed.toLowerCase().startsWith('find ')) {
+      collectionName = trimmed.substring(5).trim();
+    }
+    
+    if (!collectionName) {
+      throw new Error('For MongoDB, use query format: db.collectionName.find() or: find collectionName');
+    }
+    
+    const docs = await this.db.collection(collectionName).find({}).limit(100).toArray();
+    const keysSet = new Set<string>();
+    for (const doc of docs) {
+      Object.keys(doc).forEach(k => keysSet.add(k));
+    }
+    const columns = Array.from(keysSet);
+    
+    return {
+      columns,
+      rows: docs.map(d => ({
+        ...d,
+        _id: d._id ? d._id.toString() : undefined
+      }))
+    };
+  }
+
+  async insertRow(table: string, data: Record<string, any>): Promise<any> {
+    if (!this.db) throw new Error('Not connected to MongoDB');
+    const res = await this.db.collection(table).insertOne(data);
+    return { ...data, _id: res.insertedId.toString() };
+  }
+
+  async updateRow(table: string, keys: Record<string, any>, data: Record<string, any>): Promise<any> {
+    if (!this.db) throw new Error('Not connected to MongoDB');
+    const { ObjectId } = await import('mongodb');
+    const filter: Record<string, any> = {};
+    for (const k of Object.keys(keys)) {
+      if (k === '_id' && typeof keys[k] === 'string') {
+        try {
+          filter[k] = new ObjectId(keys[k]);
+        } catch {
+          filter[k] = keys[k];
+        }
+      } else {
+        filter[k] = keys[k];
+      }
+    }
+    const { _id, ...setData } = data;
+    await this.db.collection(table).updateOne(filter, { $set: setData });
+    return { ...keys, ...data };
+  }
+
+  async deleteRow(table: string, keys: Record<string, any>): Promise<any> {
+    if (!this.db) throw new Error('Not connected to MongoDB');
+    const { ObjectId } = await import('mongodb');
+    const filter: Record<string, any> = {};
+    for (const k of Object.keys(keys)) {
+      if (k === '_id' && typeof keys[k] === 'string') {
+        try {
+          filter[k] = new ObjectId(keys[k]);
+        } catch {
+          filter[k] = keys[k];
+        }
+      } else {
+        filter[k] = keys[k];
+      }
+    }
+    const res = await this.db.collection(table).deleteOne(filter);
+    return { affectedRows: res.deletedCount };
+  }
 }

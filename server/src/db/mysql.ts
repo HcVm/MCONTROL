@@ -106,4 +106,60 @@ export class MySQLDriver implements DatabaseDriver {
 
     return { tables };
   }
+
+  async executeQuery(sql: string): Promise<{ columns: string[]; rows: any[] }> {
+    if (!this.connection) throw new Error('Not connected to MySQL');
+    
+    const trimmed = sql.trim().toLowerCase();
+    if (!trimmed.startsWith('select') && !trimmed.startsWith('show') && !trimmed.startsWith('explain')) {
+      throw new Error('Only SELECT, SHOW, and EXPLAIN queries are allowed in DB Explorer for security reasons.');
+    }
+
+    const [rows, fields]: any = await this.connection.query(sql);
+    const columns = fields ? fields.map((f: any) => f.name) : [];
+    return {
+      columns,
+      rows: Array.isArray(rows) ? rows : []
+    };
+  }
+
+  async insertRow(table: string, data: Record<string, any>): Promise<any> {
+    if (!this.connection) throw new Error('Not connected to MySQL');
+    const keys = Object.keys(data);
+    const values = Object.values(data);
+    const placeholders = keys.map(() => '?').join(', ');
+    const cols = keys.map(k => `\`${k}\``).join(', ');
+    const sql = `INSERT INTO \`${table}\` (${cols}) VALUES (${placeholders})`;
+    const [result]: any = await this.connection.query(sql, values);
+    if (result.insertId) {
+      return { ...data, id: result.insertId };
+    }
+    return data;
+  }
+
+  async updateRow(table: string, keys: Record<string, any>, data: Record<string, any>): Promise<any> {
+    if (!this.connection) throw new Error('Not connected to MySQL');
+    const updateKeys = Object.keys(data);
+    const updateValues = Object.values(data);
+    const whereKeys = Object.keys(keys);
+    const whereValues = Object.values(keys);
+
+    const setClauses = updateKeys.map(k => `\`${k}\` = ?`).join(', ');
+    const whereClauses = whereKeys.map(k => `\`${k}\` = ?`).join(' AND ');
+
+    const sql = `UPDATE \`${table}\` SET ${setClauses} WHERE ${whereClauses}`;
+    await this.connection.query(sql, [...updateValues, ...whereValues]);
+    return { ...keys, ...data };
+  }
+
+  async deleteRow(table: string, keys: Record<string, any>): Promise<any> {
+    if (!this.connection) throw new Error('Not connected to MySQL');
+    const whereKeys = Object.keys(keys);
+    const whereValues = Object.values(keys);
+    const whereClauses = whereKeys.map(k => `\`${k}\` = ?`).join(' AND ');
+
+    const sql = `DELETE FROM \`${table}\` WHERE ${whereClauses}`;
+    const [result]: any = await this.connection.query(sql, whereValues);
+    return { affectedRows: result.affectedRows };
+  }
 }

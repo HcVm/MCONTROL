@@ -113,4 +113,58 @@ export class PostgresDriver implements DatabaseDriver {
 
     return { tables };
   }
+
+  async executeQuery(sql: string): Promise<{ columns: string[]; rows: any[] }> {
+    if (!this.client) throw new Error('Not connected to PostgreSQL');
+    
+    const trimmed = sql.trim().toLowerCase();
+    if (!trimmed.startsWith('select') && !trimmed.startsWith('show') && !trimmed.startsWith('explain')) {
+      throw new Error('Only SELECT, SHOW, and EXPLAIN queries are allowed in DB Explorer for security reasons.');
+    }
+
+    const res = await this.client.query(sql);
+    const columns = res.fields ? res.fields.map(f => f.name) : [];
+    return {
+      columns,
+      rows: res.rows
+    };
+  }
+
+  async insertRow(table: string, data: Record<string, any>): Promise<any> {
+    if (!this.client) throw new Error('Not connected to PostgreSQL');
+    const keys = Object.keys(data);
+    const values = Object.values(data);
+    const placeholders = keys.map((_, i) => `$${i + 1}`).join(', ');
+    const cols = keys.map(k => `"${k}"`).join(', ');
+    const sql = `INSERT INTO "${table}" (${cols}) VALUES (${placeholders}) RETURNING *`;
+    const res = await this.client.query(sql, values);
+    return res.rows[0];
+  }
+
+  async updateRow(table: string, keys: Record<string, any>, data: Record<string, any>): Promise<any> {
+    if (!this.client) throw new Error('Not connected to PostgreSQL');
+    const updateKeys = Object.keys(data);
+    const updateValues = Object.values(data);
+    const whereKeys = Object.keys(keys);
+    const whereValues = Object.values(keys);
+
+    const setClauses = updateKeys.map((k, i) => `"${k}" = $${i + 1}`).join(', ');
+    const offset = updateKeys.length;
+    const whereClauses = whereKeys.map((k, i) => `"${k}" = $${i + offset + 1}`).join(' AND ');
+
+    const sql = `UPDATE "${table}" SET ${setClauses} WHERE ${whereClauses} RETURNING *`;
+    const res = await this.client.query(sql, [...updateValues, ...whereValues]);
+    return res.rows[0];
+  }
+
+  async deleteRow(table: string, keys: Record<string, any>): Promise<any> {
+    if (!this.client) throw new Error('Not connected to PostgreSQL');
+    const whereKeys = Object.keys(keys);
+    const whereValues = Object.values(keys);
+    const whereClauses = whereKeys.map((k, i) => `"${k}" = $${i + 1}`).join(' AND ');
+
+    const sql = `DELETE FROM "${table}" WHERE ${whereClauses}`;
+    const res = await this.client.query(sql, whereValues);
+    return { affectedRows: res.rowCount };
+  }
 }

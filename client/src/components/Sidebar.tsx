@@ -17,19 +17,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setActiveTab,
   onAddProjectClick,
 }) => {
-
   return (
     <aside style={styles.sidebar}>
       <div style={styles.header}>
         <div style={styles.logoContainer}>
           <div style={styles.logoIcon} />
-          <span style={styles.logoText}>MISSION CONTROL</span>
+          <span style={styles.logoText}>Dimension</span>
         </div>
-        <div style={styles.badge}>v1.0.0</div>
+        <div style={{ ...styles.badge, cursor: 'pointer' }} onClick={() => setActiveTab('blueprint')} title="Specs Manual">MControl</div>
       </div>
 
       <div style={styles.section}>
-        <h3 style={styles.sectionTitle}>ACTIVE PROJECT</h3>
+        <h3 style={styles.sectionTitle}>ACTIVE TARGET</h3>
         {projects.length > 0 ? (
           <select
             value={activeProjectIndex}
@@ -43,7 +42,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ))}
           </select>
         ) : (
-          <div style={styles.noProjects}>No projects configured</div>
+          <div style={styles.noProjects}>No targets configured</div>
         )}
       </div>
 
@@ -55,7 +54,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ...(activeTab === 'environments' ? styles.navItemActive : {}),
           }}
         >
-          <span style={styles.navIcon}>⚡</span> Environments & Health
+          <span style={styles.navIcon}>⚡</span> Environments
         </button>
         
         <button
@@ -65,7 +64,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ...(activeTab === 'git' ? styles.navItemActive : {}),
           }}
         >
-          <span style={styles.navIcon}></span> Git Pipeline & Branches
+          <span style={styles.navIcon}></span> Git Pipeline
         </button>
 
         <button
@@ -75,7 +74,77 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ...(activeTab === 'migrations' ? styles.navItemActive : {}),
           }}
         >
-          <span style={styles.navIcon}></span> Database Migrations
+          <span style={styles.navIcon}></span> Migrations
+        </button>
+
+        <button
+          onClick={() => setActiveTab('dbexplorer')}
+          style={{
+            ...styles.navItem,
+            ...(activeTab === 'dbexplorer' ? styles.navItemActive : {}),
+          }}
+        >
+          <span style={styles.navIcon}>📊</span> DB Explorer
+        </button>
+
+        <button
+          onClick={() => setActiveTab('env')}
+          style={{
+            ...styles.navItem,
+            ...(activeTab === 'env' ? styles.navItemActive : {}),
+          }}
+        >
+          <span style={styles.navIcon}>📝</span> Env Editor
+        </button>
+
+        <button
+          onClick={() => setActiveTab('tasks')}
+          style={{
+            ...styles.navItem,
+            ...(activeTab === 'tasks' ? styles.navItemActive : {}),
+          }}
+        >
+          <span style={styles.navIcon}>💻</span> Tasks Console
+        </button>
+
+        <button
+          onClick={() => setActiveTab('packages')}
+          style={{
+            ...styles.navItem,
+            ...(activeTab === 'packages' ? styles.navItemActive : {}),
+          }}
+        >
+          <span style={styles.navIcon}>📦</span> Packages
+        </button>
+
+        <button
+          onClick={() => setActiveTab('docker')}
+          style={{
+            ...styles.navItem,
+            ...(activeTab === 'docker' ? styles.navItemActive : {}),
+          }}
+        >
+          <span style={styles.navIcon}>🐳</span> Docker
+        </button>
+
+        <button
+          onClick={() => setActiveTab('webhooks')}
+          style={{
+            ...styles.navItem,
+            ...(activeTab === 'webhooks' ? styles.navItemActive : {}),
+          }}
+        >
+          <span style={styles.navIcon}>🔗</span> Webhooks
+        </button>
+
+        <button
+          onClick={() => setActiveTab('unifiedlogs')}
+          style={{
+            ...styles.navItem,
+            ...(activeTab === 'unifiedlogs' ? styles.navItemActive : {}),
+          }}
+        >
+          <span style={styles.navIcon}>📋</span> Unified Logs
         </button>
 
         <button
@@ -85,13 +154,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ...(activeTab === 'settings' ? styles.navItemActive : {}),
           }}
         >
-          <span style={styles.navIcon}>⚙</span> Settings & Config
+          <span style={styles.navIcon}>⚙</span> Settings
+        </button>
+
+        <button
+          onClick={() => setActiveTab('initializr')}
+          style={{
+            ...styles.navItem,
+            ...(activeTab === 'initializr' ? styles.navItemActive : {}),
+          }}
+        >
+          <span style={styles.navIcon}>🚀</span> Initializr
         </button>
       </nav>
 
       <div style={styles.footer}>
         <button onClick={onAddProjectClick} className="btn btn-secondary" style={{ width: '100%' }}>
-          + Add New Project
+          + Add New Target
         </button>
       </div>
     </aside>
@@ -100,14 +179,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
 const styles: Record<string, React.CSSProperties> = {
   sidebar: {
-    background: 'rgba(15, 19, 26, 0.95)',
-    borderRight: '1px solid var(--border-color)',
+    background: 'rgba(29, 29, 29, 0.75)',
+    borderRight: '1px solid rgba(229, 229, 229, 0.08)',
     display: 'flex',
     flexDirection: 'column',
     height: '100vh',
     padding: '24px',
     position: 'sticky',
     top: 0,
+    fontFamily: 'var(--font-dm-sans)',
   },
   header: {
     display: 'flex',
@@ -123,51 +203,49 @@ const styles: Record<string, React.CSSProperties> = {
   logoIcon: {
     width: '16px',
     height: '16px',
-    borderRadius: '4px',
-    background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
-    boxShadow: '0 0 8px var(--primary-glow)',
+    borderRadius: '50%',
+    background: 'var(--color-paper)',
   },
   logoText: {
-    fontWeight: 800,
-    fontSize: '1.1rem',
-    letterSpacing: '1px',
-    background: 'linear-gradient(90deg, #ffffff, var(--text-muted))',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
+    fontWeight: 500,
+    fontSize: '1.2rem',
+    color: 'var(--color-paper)',
   },
   badge: {
     fontSize: '0.65rem',
     background: 'rgba(255,255,255,0.06)',
-    padding: '3px 8px',
-    borderRadius: '4px',
-    border: '1px solid var(--border-color)',
-    color: 'var(--text-muted)',
-    fontWeight: 'bold',
+    padding: '4px 10px',
+    borderRadius: '9999px', // pill shaped badge
+    border: '1px solid rgba(229, 229, 229, 0.1)',
+    color: 'var(--color-mist)',
+    fontWeight: 500,
+    textTransform: 'uppercase',
   },
   section: {
     marginBottom: '28px',
   },
   sectionTitle: {
-    fontSize: '0.75rem',
-    color: 'var(--text-muted)',
-    fontWeight: 700,
-    letterSpacing: '1px',
+    fontSize: '14px',
+    color: 'var(--color-smoke)',
+    fontWeight: 500,
+    letterSpacing: '0.35px',
     marginBottom: '8px',
   },
   select: {
     width: '100%',
-    background: 'var(--bg-darker)',
-    border: '1px solid var(--border-color)',
-    borderRadius: '8px',
-    color: 'var(--text-main)',
+    background: 'var(--color-void)',
+    border: '1px solid rgba(229, 229, 229, 0.08)',
+    borderRadius: 'var(--radius-inputs)', // 10px inputs radius
+    color: 'var(--color-bone)',
     padding: '10px 12px',
-    fontSize: '0.9rem',
+    fontSize: '15px',
     outline: 'none',
     cursor: 'pointer',
+    fontFamily: 'var(--font-dm-sans)',
   },
   noProjects: {
-    fontSize: '0.85rem',
-    color: 'var(--accent-error)',
+    fontSize: '14px',
+    color: '#f87171',
   },
   nav: {
     display: 'flex',
@@ -177,23 +255,24 @@ const styles: Record<string, React.CSSProperties> = {
   },
   navItem: {
     background: 'transparent',
-    border: 'none',
-    color: 'var(--text-muted)',
-    padding: '12px 16px',
-    borderRadius: '8px',
+    border: '1px solid transparent',
+    color: 'var(--color-mist)',
+    padding: '10px 20px',
+    borderRadius: 'var(--radius-pill)', // pill shape default for interactive
     textAlign: 'left',
-    fontSize: '0.9rem',
+    fontSize: '15px',
     fontWeight: 500,
     cursor: 'pointer',
     transition: 'var(--transition-smooth)',
     display: 'flex',
     alignItems: 'center',
     gap: '12px',
+    fontFamily: 'var(--font-dm-sans)',
   },
   navItemActive: {
-    background: 'rgba(99, 102, 241, 0.1)',
-    color: '#ffffff',
-    border: '1px solid rgba(99, 102, 241, 0.2)',
+    background: 'rgba(255, 255, 255, 0.05)',
+    color: 'var(--color-paper)',
+    border: '1px solid rgba(229, 229, 229, 0.1)',
   },
   navIcon: {
     fontSize: '1.1rem',

@@ -12,11 +12,22 @@ export interface Environment {
   apiUrl?: string;
 }
 
+export interface WebhookConfig {
+  name: string;
+  url: string;
+  triggerOn: 'migration_success' | 'branch_checkout';
+}
+
 export interface ProjectConfig {
   projectName: string;
   gitRepoPath: string; // absolute local path to git repository
   migrationsPath: string; // absolute path to migrations folder
   environments: Record<string, Environment>; // 'local' | 'staging' | 'production'
+  gitProvider?: 'github' | 'gitlab' | 'none';
+  repoOwner?: string;
+  repoName?: string;
+  gitToken?: string;
+  webhooks?: WebhookConfig[];
 }
 
 const CONFIG_FILE_PATH = path.join(__dirname, '..', '..', 'config.json');
@@ -55,6 +66,27 @@ const DEFAULT_CONFIG: ProjectConfig[] = [
   }
 ];
 
+export function maskToken(token?: string): string {
+  if (!token) return '';
+  if (token.length <= 8) return '********';
+  return `${token.substring(0, 4)}****${token.substring(token.length - 4)}`;
+}
+
+export function isMasked(token?: string): boolean {
+  if (!token) return false;
+  return token.includes('****');
+}
+
+export function validatePath(p: string): boolean {
+  try {
+    const resolved = path.resolve(p);
+    // Simple check: path must exist and must be an absolute path
+    return fs.existsSync(resolved) && path.isAbsolute(resolved);
+  } catch {
+    return false;
+  }
+}
+
 export function loadConfig(): ProjectConfig[] {
   try {
     if (fs.existsSync(CONFIG_FILE_PATH)) {
@@ -77,3 +109,4 @@ export function saveConfig(config: ProjectConfig[]): void {
     console.error('Failed to save config.json:', err);
   }
 }
+
