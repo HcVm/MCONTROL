@@ -29,42 +29,17 @@ Before running the system, ensure you have the following installed on your host 
 
 ## 🎛️ Execution Modes
 
-### 1. Local Mode (Localhost Loopback)
-In Local Mode, the dashboard runs entirely on your local machine and accepts connections only from the localhost loopback interface.
+### Local workspace
 
-To start both the client and server concurrently:
-```bash
-pnpm dev
-```
-- **Vite Client Dashboard:** `http://localhost:5173`
-- **Express Backend Core:** `http://localhost:5000`
+Run `pnpm dev` and open http://localhost:5173. The client connects to http://localhost:5000. The API accepts local requests directly when both the peer and host are local and the request is not forwarded. The server listens on the network and checks remote requests separately.
 
----
+Browser origins default to localhost, 127.0.0.1 or [::1] on ports 5173 and 4173. Set `MCONTROL_CLIENT_ORIGINS` in the server environment to add trusted origins, separated by commas. Keep the list narrow. A local web app with access can run commands on this host.
 
-### 2. Tunnel Mode (Secure Remote Control)
-Tunnel Mode allows you to share or inspect your local workspace cockpit securely from external devices (e.g. mobile devices, client presentations, remote environments) without port-forwarding routers.
+### Remote API
 
-```
-External Device ──► public localtunnel URL ──► localhost:5000 ──► Bearer Auth Middleware (timingSafeEqual)
-                                                                            │
-                                                                   [Token valid? Yes]
-                                                                            │
-                                                                            ▼
-                                                                 Allow shell / git access
-```
+Open **Settings → Access** on the host. Rotate the token and store it privately before enabling remote access. Rotating invalidates the previous token. A tunnel publishes the API and requires authentication. Use a trusted HTTPS connection with the token in the Authorization header as a bearer token. Never share this access with portfolio visitors.
 
-#### How to configure and use Secure Tunnels:
-1. Navigate to the **Settings** tab on the left sidebar.
-2. In the **Remote Control Settings** panel:
-   - Toggle **Enable Remote Access** to **Active**.
-   - Click the **Regenerate Access Token** button. 
-   - **IMPORTANT:** Copy the plaintext high-entropy Bearer token displayed on the screen. It is cached strictly in memory and will never be shown in plain text again (stored only as a SHA-256 hash on disk).
-3. Toggle **Enable Secure Tunneling** to **Active**.
-4. The backend will spawn a `localtunnel` background daemon process forwarding port 5000, parse out the secure public URL, and display it inside the settings HUD (e.g. `https://cool-dev-cockpit.loca.lt`).
-5. Open that public URL on your external device.
-6. The cockpit will load and present a **Visual Access Gateway Login Overlay**. Input your Bearer token and click **Unlock Cockpit** to authenticate and save the token securely inside your remote browser's LocalStorage.
-
----
+Stop the tunnel and disable remote access when finished. Keep `config.json`, `server_config.json` and environment files private. The server generates local settings with remote access disabled when the file is absent. Back up local settings before switching branches.
 
 ## 🚀 Technical Features Breakdown
 

@@ -30,7 +30,7 @@ const groups: { title: string; items: [string, string, LucideIcon][] }[] = [
     ['webhooks', 'Webhooks', Cable],
   ] },
   { title: 'Tools', items: [
-    ['initializr', 'Initializr', Rocket],
+    ['initializr', 'Initializer', Rocket],
     ['blueprint', 'Manual', BookOpen],
     ['settings', 'Settings', Settings],
   ] },
@@ -123,7 +123,7 @@ export function Sidebar({ projects, activeProjectIndex, setActiveProjectIndex, a
         </nav>
         {import.meta.env.VITE_DEMO === '1' &&
           <button className="reset-demo" onClick={() => window.location.reload()}>
-            <RotateCcw size={15} /> Reiniciar demo
+            <RotateCcw size={15} /> Reset demo
           </button>}
       </div>
     </aside>

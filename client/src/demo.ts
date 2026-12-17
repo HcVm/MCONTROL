@@ -124,7 +124,7 @@ export async function demoRequest(input: RequestInfo | URL, init?: RequestInit) 
   const path = url.pathname.replace(/^\/api\/(projects\/0\/)?/, "");
   const body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
   const json = Response.json.bind(Response);
-  const denied = () => json({error:"Operación no disponible en la cuenta demo"}, {status: 422});
+  const denied = () => json({error:"Action unavailable in the demo"}, {status: 422});
   if (init?.method && init.method !== "GET") {
     if (path === "env" && body.variables) {
       const file = envFiles.find(item => item.fileName === body.fileName);
@@ -171,12 +171,12 @@ export async function demoRequest(input: RequestInfo | URL, init?: RequestInit) 
       const script = scripts.find(item => item.name === body.scriptName);
       if (!script) return denied();
       script.running = path === "scripts/run";
-      logs[script.name].push(script.running ? "Proceso iniciado" : "Proceso detenido");
+      logs[script.name].push(script.running ? "Process started" : "Process stopped");
     } else if (path.startsWith("docker/containers/") && path.endsWith("/action")) {
       const container = containers.find(item => item.id === path.split("/")[2]);
       if (!container) return denied();
       container.status = body.action === "stop" ? "Stopped" : "Up";
-      logs[container.id].push("Estado: " + container.status);
+      logs[container.id].push("Status: " + container.status);
     } else if (path.startsWith("db/query/")) {
       const match = /^select\s+\*\s+from\s+"?(\w+)"?(?:\s+limit\s+(\d+))?\s*;?$/i.exec((body.query || body.sql || "").trim());
       if (!match || !Object.hasOwn(tables, match[1])) return denied();
