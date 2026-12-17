@@ -1,3 +1,4 @@
+import { tr, useLanguage } from './language';
 import { useState, useEffect, useRef } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './components/Dashboard';
@@ -41,6 +42,7 @@ interface Project {
 }
 
 function App() {
+  useLanguage();
   const [projects, setProjects] = useState<Project[]>([]);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loginToken, setLoginToken] = useState('');
@@ -61,7 +63,7 @@ function App() {
   
   const [addMode, setAddMode] = useState(0);
   const [envDirty, setEnvDirty] = useState(false);
-  const canLeave = () => !envDirty || window.confirm('Leave Env Editor with unsaved changes or a pending save?');
+  const canLeave = () => !envDirty || window.confirm(tr('Leave Env Editor with unsaved changes or a pending save?'));
 
 
   // Diff Modal states
@@ -77,12 +79,12 @@ function App() {
       const res = await fetch('http://localhost:5000/api/projects');
       if (!res.ok) throw new Error(res.statusText);
       const data = await res.json();
-      if (!Array.isArray(data)) throw new Error('Invalid project list');
+      if (!Array.isArray(data)) throw new Error(tr('Invalid project list'));
       setProjects(data);
       setConnection('online');
     } catch (err) {
       setConnection('offline');
-      console.error('Failed to load projects:', err);
+      console.error(tr('Failed to load projects:'), err);
     }
   };
 
@@ -142,7 +144,7 @@ function App() {
       setGitPulls(pulls ?? []);
       setCommitLogs(logs ?? []);
       const missing = ['status','branches','pull requests','history'].filter((_,i)=>results[i].status==='rejected');
-      if (missing.length) setGitError('Could not load '+missing.join(', ')+'. Try refreshing.');
+      if (missing.length) setGitError(tr('Could not load ')+missing.map(tr).join(', ')+tr('. Try refreshing.'));
     } finally {
       if (!signal.aborted) setGitLoading(false);
     }
@@ -176,10 +178,10 @@ function App() {
         fetchGit();
       } else {
         const err = await res.json();
-        alert(`Checkout failed: ${err.error}`);
+        alert(`${tr("Checkout failed: ")}${err.error}`);
       }
     } catch (err) {
-      alert('Network error during checkout');
+      alert(tr('Network error during checkout'));
     }
   };
 
@@ -194,15 +196,15 @@ function App() {
         fetchGit();
       } else {
         const err = await res.json();
-        alert(`Create branch failed: ${err.error}`);
+        alert(`${tr("Create branch failed: ")}${err.error}`);
       }
     } catch (err) {
-      alert('Network error creating branch');
+      alert(tr('Network error creating branch'));
     }
   };
 
   const handleDeleteBranch = async (branchName: string) => {
-    if (!confirm(`Are you sure you want to delete branch "${branchName}"?`)) return;
+    if (!confirm(`${tr("Are you sure you want to delete branch \"")}${branchName}"?`)) return;
     try {
       const res = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/git/branches/${encodeURIComponent(branchName)}`, {
         method: 'DELETE'
@@ -211,10 +213,10 @@ function App() {
         fetchGit();
       } else {
         const err = await res.json();
-        alert(`Delete branch failed: ${err.error}`);
+        alert(`${tr("Delete branch failed: ")}${err.error}`);
       }
     } catch (err) {
-      alert('Network error deleting branch');
+      alert(tr('Network error deleting branch'));
     }
   };
 
@@ -226,14 +228,14 @@ function App() {
         body: JSON.stringify({ branch: branchName })
       });
       if (res.ok) {
-        alert(`Successfully pushed branch "${branchName}" to remote!`);
+        alert(`${tr("Successfully pushed branch \"")}${branchName}${tr("\" to remote!")}`);
         fetchGit();
       } else {
         const err = await res.json();
-        alert(`Push failed: ${err.error}`);
+        alert(`${tr("Push failed: ")}${err.error}`);
       }
     } catch (err) {
-      alert('Network error during push');
+      alert(tr('Network error during push'));
     }
   };
 
@@ -245,7 +247,7 @@ function App() {
       await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/git/fetch`, { method: 'POST' });
       await fetchGit();
     } catch (err) {
-      console.error('Remote fetch failed:', err);
+      console.error(tr('Remote fetch failed:'), err);
       await fetchGit();
     } finally {
       setGitLoading(false);
@@ -266,7 +268,7 @@ function App() {
         throw new Error(err.error);
       }
     } catch (err: any) {
-      alert(`Commit failed: ${err.message}`);
+      alert(`${tr("Commit failed: ")}${err.message}`);
       throw err;
     }
   };
@@ -283,7 +285,7 @@ function App() {
         throw new Error(err.error);
       }
     } catch (err: any) {
-      alert(`Pull failed: ${err.message}`);
+      alert(`${tr("Pull failed: ")}${err.message}`);
       throw err;
     }
   };
@@ -294,11 +296,11 @@ function App() {
       setSelectedDiffLines([]);
       const res = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/git/diff?from=${fromBranch}&to=${toBranch}`);
       const data = await res.json();
-      setDiffContent(data.diff || 'No differences detected.');
-      setDiffTitle(`Workspace Diff: ${fromBranch} vs ${toBranch}`);
+      setDiffContent(data.diff || tr('No differences detected.'));
+      setDiffTitle(`${tr("Workspace Diff: ")}${fromBranch} vs ${toBranch}`);
       setShowDiffModal(true);
     } catch (err) {
-      alert('Failed to get Git diff details');
+      alert(tr('Failed to get Git diff details'));
     }
   };
 
@@ -308,11 +310,11 @@ function App() {
       setSelectedDiffLines([]);
       const res = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/git/file-diff?file=${encodeURIComponent(filePath)}`);
       const data = await res.json();
-      setDiffContent(data.diff || 'No changes detected in this file.');
-      setDiffTitle(`File Changes: ${filePath}`);
+      setDiffContent(data.diff || tr('No changes detected in this file.'));
+      setDiffTitle(`${tr("File Changes: ")}${filePath}`);
       setShowDiffModal(true);
     } catch (err) {
-      alert('Failed to fetch file diff details.');
+      alert(tr('Failed to fetch file diff details.'));
     }
   };
 
@@ -329,15 +331,15 @@ function App() {
         })
       });
       if (res.ok) {
-        alert('Selected lines staged successfully!');
+        alert(tr('Selected lines staged successfully!'));
         setShowDiffModal(false);
         fetchGit();
       } else {
         const err = await res.json();
-        alert(`Staging failed: ${err.error}`);
+        alert(`${tr("Staging failed: ")}${err.error}`);
       }
     } catch (err) {
-      alert('Network error staging changes.');
+      alert(tr('Network error staging changes.'));
     }
   };
 
@@ -355,11 +357,11 @@ function App() {
         setConnection('online');
         setActiveTab('environments');
       } else {
-        throw new Error((await res.json()).error || 'Could not register project');
+        throw new Error((await res.json()).error || tr('Could not register project'));
       }
     } catch (err) {
       if (err instanceof Error) throw err;
-      throw new Error('Network error registering project');
+      throw new Error(tr('Network error registering project'));
     }
   };
 
@@ -395,7 +397,7 @@ function App() {
       await fetchGit();
       return data;
     } catch (err: any) {
-      alert(`Merge failed: ${err.message}`);
+      alert(`${tr("Merge failed: ")}${err.message}`);
       return { success: false, conflicts: [], message: err.message };
     }
   };
@@ -411,10 +413,10 @@ function App() {
         await fetchGit();
       } else {
         const err = await res.json();
-        alert(`Failed to resolve conflict: ${err.error}`);
+        alert(`${tr("Failed to resolve conflict: ")}${err.error}`);
       }
     } catch (err: any) {
-      alert(`Error resolving conflict: ${err.message}`);
+      alert(`${tr("Error resolving conflict: ")}${err.message}`);
     }
   };
 
@@ -500,15 +502,15 @@ function App() {
       <main className="workspace" key={activeTab + ':' + activeProjectIndex}>
         {!activeProject && !['settings', 'initializr', 'blueprint', 'docker'].includes(activeTab) ? (
           <div className="empty-workspace" role="status">
-            {connection === 'pending' && <p>Loading projects…</p>}
+            {connection === 'pending' && <p>{tr("Loading projects…")}</p>}
             {connection === 'offline' && <>
-              <h2>Server unavailable</h2>
-              <p>Start the MCONTROL server on port 5000 to load your workspace.</p>
-              <button className="btn btn-primary" onClick={() => { setConnection('pending'); fetchProjects(); }}>Retry connection</button>
+              <h2>{tr("Server unavailable")}</h2>
+              <p>{tr("Start the MCONTROL server on port 5000 to load your workspace.")}</p>
+              <button className="btn btn-primary" onClick={() => { setConnection('pending'); fetchProjects(); }}>{tr("Retry connection")}</button>
             </>}
             {connection === 'online' && <>
-              <h2>Set up your workspace</h2>
-              <button className="btn btn-primary" onClick={() => setActiveTab('settings')}>Add project</button>
+              <h2>{tr("Set up your workspace")}</h2>
+              <button className="btn btn-primary" onClick={() => setActiveTab('settings')}>{tr("Add project")}</button>
             </>}
           </div>
         ) : <>
@@ -624,7 +626,7 @@ function App() {
                     className="btn btn-primary"
                     style={{ padding: '6px 14px', fontSize: '12px', borderRadius: 'var(--radius-pill)' }}
                   >
-                    📥 Stage Selected Lines ({selectedDiffLines.length})
+                    {tr("📥 Stage Selected Lines (")}{selectedDiffLines.length})
                   </button>
                 )}
                 <button onClick={() => setShowDiffModal(false)} style={styles.closeBtn}>×</button>
@@ -641,13 +643,13 @@ function App() {
       {showLoginModal && (
         <div style={styles.modalOverlay}>
           <div className="glass-panel" style={{ padding: '32px', width: '360px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '20px', alignItems: 'center' }}>
-            <h3 style={{ ...styles.modalTitle, margin: 0 }}>MCONTROL locked</h3>
+            <h3 style={{ ...styles.modalTitle, margin: 0 }}>{tr("MCONTROL locked")}</h3>
             <p style={{ fontSize: '13px', color: 'var(--color-smoke)', margin: 0 }}>
-              This server is running in secure remote access mode. Please enter the Bearer Access Token to unlock this cockpit.
+              {tr("This server is running in secure remote access mode. Please enter the Bearer Access Token to unlock this cockpit.")}
             </p>
             <input
               type="password"
-              placeholder="Enter access token..."
+              placeholder={tr("Enter access token...")}
               value={loginToken}
               onChange={(e) => setLoginToken(e.target.value)}
               style={{
@@ -672,7 +674,7 @@ function App() {
               className="btn btn-primary"
               style={{ padding: '10px 20px', fontSize: '14px', borderRadius: 'var(--radius-pill)' }}
             >
-              🔓 Unlock Cockpit
+              {tr("🔓 Unlock Cockpit")}
             </button>
           </div>
         </div>

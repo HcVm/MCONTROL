@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { useState } from 'react';
 import { FolderTree, GitBranch, FileCode2, Database } from 'lucide-react';
 import { Page } from './operations';
@@ -39,7 +40,7 @@ export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => P
         setDone('Preview ready. No files were written.');
         return;
       }
-      if (!confirm('Generate ' + name + ' in ' + outputPath + ' and register it in MCONTROL?')) return;
+      if (!confirm(tr('Generate ') + name + tr(' in ') + outputPath + tr(' and register it in MCONTROL?'))) return;
       const data = await request<{ warning?: string }>('http://localhost:5000/api/initializr/generate', {
         projectName: name,
         outputPath,
@@ -49,7 +50,7 @@ export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => P
         autoInitGit: git !== 'none',
         gitBranchFormat: git === 'none' ? 'single' : git,
       });
-      setDone(name + ' registered. ' + (data.warning || 'Select it from the project menu.'));
+      setDone(name + tr(' registered. ') + (data.warning ? tr(data.warning) : tr('Select it from the project menu.')));
       await onProjectGenerated();
     } catch (e) {
       setIssue(message(e));
@@ -58,7 +59,7 @@ export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => P
     }
   }
   return (
-    <Page title="Initializer" subtitle="New project" error={issue}>
+    <Page title={tr("Initializer")} subtitle={tr("New project")} error={issue}>
       <div className="op-split setup">
         <form
           className="op-panel"
@@ -73,30 +74,30 @@ export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => P
         >
           <fieldset disabled={busy}>
             <label>
-              Project name
+              {tr("Project name")}
               <input
                 required
                 maxLength={64}
                 value={name}
                 placeholder="store-api"
                 pattern="[a-zA-Z][a-zA-Z0-9_\-]*"
-                title="Start with a letter. Use letters, digits, underscores or hyphens."
+                title={tr("Start with a letter. Use letters, digits, underscores or hyphens.")}
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
             {!demo && (
               <label>
-                New or empty directory
+                {tr("New or empty directory")}
                 <input
                   required
                   value={path}
-                  placeholder="Absolute path on the server"
+                  placeholder={tr("Absolute path on the server")}
                   onChange={(e) => setPath(e.target.value)}
                 />
               </label>
             )}
             <label>
-              Language
+              {tr("Language")}
               <select
                 value={language}
                 onChange={(e) => {
@@ -112,7 +113,7 @@ export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => P
               </select>
             </label>
             <label>
-              Template
+              {tr("Template")}
               <select value={template} onChange={(e) => choose(e.target.value)}>
                 {Object.entries(templates).map(([v, t]) => (
                   <option key={v} value={v}>
@@ -122,7 +123,7 @@ export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => P
               </select>
             </label>
             <label>
-              Database
+              {tr("Database")}
               <select value={dbType} onChange={(e) => db(e.target.value)}>
                 <option value="postgres">PostgreSQL</option>
                 <option value="mysql">MySQL</option>
@@ -130,15 +131,15 @@ export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => P
               </select>
             </label>
             <label>
-              Git branches
+              {tr("Git branches")}
               <select value={git} onChange={(e) => setGit(e.target.value)}>
-                <option value="none">Skip Git</option>
+                <option value="none">{tr("Skip Git")}</option>
                 <option value="single">main</option>
                 <option value="triple">dev → pre → main</option>
               </select>
             </label>
             <button className="primary" disabled={busy || !name || !outputPath}>
-              {busy ? 'Generating…' : demo ? 'Preview project' : 'Generate project'}
+              {busy ? tr('Generating…') : demo ? tr('Preview project') : tr('Generate project')}
             </button>
           </fieldset>
         </form>
@@ -148,7 +149,7 @@ export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => P
           </h2>
           <div className="op-line">
             <FolderTree />
-            {outputPath || 'Select a directory'}
+            {outputPath || tr('Select a directory')}
           </div>
           <div className="op-line">
             <FileCode2 />
@@ -160,7 +161,7 @@ export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => P
           </div>
           <div className="op-line">
             <GitBranch />
-            {git === 'none' ? 'No repository' : git === 'single' ? 'main' : 'dev → pre → main'}
+            {git === 'none' ? tr('No repository') : git === 'single' ? 'main' : 'dev → pre → main'}
           </div>
           <pre>
             {[
@@ -171,8 +172,8 @@ export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => P
               '└── supabase/migrations/',
             ].join('\n')}
           </pre>
-          {demo && <p>Explore the templates here. File generation is available on a local server.</p>}
-          {done && <p role="status">{done}</p>}
+          {demo && <p>{tr("Explore the templates here. File generation is available on a local server.")}</p>}
+          {done && <p role="status">{tr(done)}</p>}
         </section>
       </div>
     </Page>

@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { useState, type FormEvent } from 'react';
 import { Database, FolderGit2, ShieldCheck } from 'lucide-react';
 import { Page } from './operations';
@@ -28,26 +29,26 @@ function Schema({ index, env }: { index: number; env: string }) {
   return (
     <>
       <div className="tool-row">
-        <strong>Schema</strong>
+        <strong>{tr("Schema")}</strong>
         <button disabled={loading} onClick={refresh}>
-          Refresh
+          {tr("Refresh")}
         </button>
       </div>
       {error ? (
-        <p role="alert">{error}</p>
+        <p role="alert">{tr(error)}</p>
       ) : loading ? (
-        <p>Reading schema…</p>
+        <p>{tr("Reading schema…")}</p>
       ) : data?.tables?.length ? (
         data.tables.map((t) => (
           <details key={t.name}>
             <summary>
-              {t.name} {t.rows != null && ' · ' + t.rows + ' rows'}
+              {t.name} {t.rows != null && ' · ' + t.rows + tr(' rows')}
             </summary>
-            <p>{t.columns?.join(', ') || 'No columns reported.'}</p>
+            <p>{t.columns?.join(', ') || tr('No columns reported.')}</p>
           </details>
         ))
       ) : (
-        <p>No tables found.</p>
+        <p>{tr("No tables found.")}</p>
       )}
     </>
   );
@@ -58,19 +59,19 @@ function Overview({ project, index }: { project: Project; index: number }) {
   return (
     <div className="op-split setup">
       <section className="op-panel">
-        <h2>Project paths</h2>
+        <h2>{tr("Project paths")}</h2>
         <div className="op-line">
           <FolderGit2 />
-          Repository<code>{project.gitRepoPath}</code>
+          {tr("Repository")}<code>{project.gitRepoPath}</code>
         </div>
         <div className="op-line">
           <Database />
-          Migrations<code>{project.migrationsPath}</code>
+          {tr("Migrations")}<code>{project.migrationsPath}</code>
         </div>
         {project.gitProvider && project.gitProvider !== 'none' && (
           <div className="op-line">
             {project.gitProvider} · {project.repoOwner}/{project.repoName}{' '}
-            {project.gitToken && ' · Token configured'}
+            {project.gitToken && tr(' · Token configured')}
           </div>
         )}
         {project.webhooks?.map((w, i) => (
@@ -80,13 +81,13 @@ function Overview({ project, index }: { project: Project; index: number }) {
         ))}
       </section>
       <section className="op-panel">
-        <h2>Database</h2>
+        <h2>{tr("Database")}</h2>
         {env ? (
           <>
             <div className="tool-row">
-              <select aria-label="Environment" value={env} onChange={(e) => choose(e.target.value)}>
+              <select aria-label={tr("Environment")} value={env} onChange={(e) => choose(e.target.value)}>
                 {envs.map((k) => (
-                  <option key={k}>{k}</option>
+                  <option key={k} value={k}>{tr(k)}</option>
                 ))}
               </select>
               {project.environments[env].db.type}
@@ -94,7 +95,7 @@ function Overview({ project, index }: { project: Project; index: number }) {
             <Schema key={env} index={index} env={env} />
           </>
         ) : (
-          <p>No environments configured.</p>
+          <p>{tr("No environments configured.")}</p>
         )}
       </section>
     </div>
@@ -114,14 +115,14 @@ function Access() {
   async function update(action: 'rotate' | 'access' | 'tunnel') {
     const question =
       action === 'rotate'
-        ? 'Invalidate the current token?'
+        ? tr('Invalidate the current token?')
         : action === 'access'
           ? enabled
-            ? 'Disable remote access?'
-            : 'Allow remote clients with a token?'
+            ? tr('Disable remote access?')
+            : tr('Allow remote clients with a token?')
           : running
-            ? 'Stop the tunnel?'
-            : 'Start a public tunnel to the server?';
+            ? tr('Stop the tunnel?')
+            : tr('Start a public tunnel to the server?');
     if (!confirm(question)) return;
     setBusy(true);
     report('');
@@ -150,44 +151,43 @@ function Access() {
       </p>
       <div className="op-split setup">
         <section className="op-panel">
-          <h2>Remote access</h2>
+          <h2>{tr("Remote access")}</h2>
           {config.data && (
             <>
               <div className="op-line">
                 <ShieldCheck />
-                {enabled ? 'Enabled' : 'Disabled'} · {config.data.localIp}:{config.data.port}
+                {enabled ? tr('Enabled') : tr('Disabled')} · {config.data.localIp}:{config.data.port}
               </div>
               <p>
-                Rotate and save a token before first use. Remote clients can run commands on this host. Only
-                share a token with trusted operators.
+                {tr("Rotate and save a token before first use. Remote clients can run commands on this host. Only share a token with trusted operators.")}
               </p>
               <div className="op-line">
                 <button disabled={busy || config.loading || !!running} onClick={() => update('access')}>
-                  {enabled ? 'Disable' : 'Enable'} remote access
+                  {enabled ? tr('Disable') : tr('Enable')} {tr("remote access")}
                 </button>
                 <button disabled={busy} onClick={() => update('rotate')}>
-                  Rotate token
+                  {tr("Rotate token")}
                 </button>
               </div>
             </>
           )}
           {token && (
             <div className="op-line">
-              <span>Save this token now. It is shown once.</span>
+              <span>{tr("Save this token now. It is shown once.")}</span>
               <code>{token}</code>
-              <button onClick={() => setToken('')}>Hide token</button>
+              <button onClick={() => setToken('')}>{tr("Hide token")}</button>
             </div>
           )}
         </section>
         <section className="op-panel">
-          <h2>Public tunnel</h2>
-          <p>Enable remote access first. Stop the tunnel before disabling remote access.</p>
+          <h2>{tr("Public tunnel")}</h2>
+          <p>{tr("Enable remote access first. Stop the tunnel before disabling remote access.")}</p>
           <div className="op-line">
             <button
               disabled={busy || tunnel.loading || !!tunnel.error || (!running && !enabled)}
               onClick={() => update('tunnel')}
             >
-              {running ? 'Stop' : 'Start'} tunnel
+              {running ? tr('Stop') : tr('Start')} {tr("tunnel")}
             </button>
             {tunnel.data?.url}
           </div>
@@ -215,14 +215,14 @@ function Register({
   const [review, setReview] = useState('');
   async function test(env: string, form: HTMLFormElement) {
     const connectionString = new FormData(form).get(env);
-    if (!connectionString) return report('Enter the connection string first.');
+    if (!connectionString) return report(tr('Enter the connection string first.'));
     setBusy(true);
     report('');
     try {
       const result = await request<{ latencyMs: number }>(projectApi(index) + 'db/test-connection', {
         dbConfig: { type: dbType, connectionString },
       });
-      setTests({ ...tests, [env]: 'Connected · ' + result.latencyMs + ' ms' });
+      setTests({ ...tests, [env]: tr('Connected · ') + result.latencyMs + ' ms' });
     } catch {
       setTests({ ...tests, [env]: 'Connection failed' });
     } finally {
@@ -233,7 +233,7 @@ function Register({
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget));
     if (demo) {
-      setReview('Preview ready for ' + values.projectName + '. Nothing was saved.');
+      setReview(String(values.projectName));
       return;
     }
     setBusy(true);
@@ -270,20 +270,20 @@ function Register({
   }
   return (
     <form className="setup" onSubmit={save} onChange={() => setReview('')}>
-      {demo && <p>Preview only. Use sample paths and names. Credentials are disabled.</p>}
-      {error && <p role="alert">{error}</p>}
+      {demo && <p>{tr("Preview only. Use sample paths and names. Credentials are disabled.")}</p>}
+      {error && <p role="alert">{tr(error)}</p>}
       <fieldset disabled={busy} className="op-split">
         <section className="op-panel">
-          <h2>{clone ? 'Clone repository' : 'Register project'}</h2>
+          <h2>{clone ? tr('Clone repository') : tr('Register project')}</h2>
           <div className="setup-fields">
             <label>
-              Project name
+              {tr("Project name")}
               <input required name="projectName" defaultValue={demo ? 'Sample shop' : ''} />
             </label>
             {clone ? (
               <>
                 <label>
-                  Git URL
+                  {tr("Git URL")}
                   <input
                     required
                     name="repoUrl"
@@ -291,24 +291,24 @@ function Register({
                   />
                 </label>
                 <label>
-                  Destination folder
+                  {tr("Destination folder")}
                   <input required name="outputPath" defaultValue={demo ? '/demo/new-store' : ''} />
                 </label>
               </>
             ) : (
               <>
                 <label>
-                  Repository folder
+                  {tr("Repository folder")}
                   <input name="gitRepoPath" required defaultValue={demo ? '/demo/shop' : ''} />
                 </label>
                 <label>
-                  Migrations folder
+                  {tr("Migrations folder")}
                   <input name="migrationsPath" required defaultValue={demo ? '/demo/shop/db' : ''} />
                 </label>
               </>
             )}
             <label>
-              Database driver
+              {tr("Database driver")}
               <select
                 value={dbType}
                 onChange={(e) => {
@@ -324,9 +324,9 @@ function Register({
             {!clone && (
               <>
                 <label>
-                  Git provider
+                  {tr("Git provider")}
                   <select value={provider} onChange={(e) => select(e.target.value)}>
-                    <option value="none">Local only</option>
+                    <option value="none">{tr("Local only")}</option>
                     <option value="github">GitHub</option>
                     <option value="gitlab">GitLab</option>
                   </select>
@@ -334,15 +334,15 @@ function Register({
                 {provider !== 'none' && (
                   <>
                     <label>
-                      Owner
+                      {tr("Owner")}
                       <input name="repoOwner" required />
                     </label>
                     <label>
-                      Repository
+                      {tr("Repository")}
                       <input name="repoName" required />
                     </label>
                     <label>
-                      Access token
+                      {tr("Access token")}
                       <input disabled={demo} type="password" autoComplete="off" name="gitToken" />
                     </label>
                   </>
@@ -354,42 +354,42 @@ function Register({
         <section className="op-panel">
           {!clone && (
             <>
-              <h2>Connections</h2>
+              <h2>{tr("Connections")}</h2>
               {envs.map((env) => (
                 <div className="setup-fields" key={env}>
-                  <strong>{env}</strong>
+                  <strong>{tr(env)}</strong>
                   <label>
-                    Connection string
+                    {tr("Connection string")}
                     <input
                       name={env}
                       type="password"
                       autoComplete="off"
                       required={env === 'local'}
                       disabled={demo}
-                      placeholder={demo ? 'Sample database' : env === 'local' ? 'Required' : 'Optional'}
+                      placeholder={demo ? tr('Sample database') : env === 'local' ? tr('Required') : tr('Optional')}
                       onChange={() => setTests({ ...tests, [env]: '' })}
                     />
                   </label>
                   <label>
-                    API URL
+                    {tr("API URL")}
                     <input name={env + 'Api'} type="url" placeholder="https://…" />
                   </label>
                   {!demo && (
                     <button type="button" onClick={(e) => test(env, e.currentTarget.form!)}>
-                      Test {env}
+                      {tr("Test")} {tr(env)}
                     </button>
                   )}
                   {tests[env]}
                 </div>
               ))}
               <details>
-                <summary>Deployment webhooks</summary>
+                <summary>{tr("Deployment webhooks")}</summary>
                 {hooks.map((h, i) => (
                   <div className="setup-fields" key={i}>
                     <input
                       required
-                      aria-label="Webhook name"
-                      placeholder="Name"
+                      aria-label={tr("Webhook name")}
+                      placeholder={tr("Name")}
                       value={h.name}
                       onChange={(e) =>
                         setHooks(hooks.map((x) => (x === h ? { ...x, name: e.target.value } : x)))
@@ -399,24 +399,24 @@ function Register({
                       required
                       type="url"
                       placeholder="https://…"
-                      aria-label="Webhook URL"
+                      aria-label={tr("Webhook URL")}
                       value={h.url}
                       onChange={(e) =>
                         setHooks(hooks.map((x) => (x === h ? { ...x, url: e.target.value } : x)))
                       }
                     />
                     <select
-                      aria-label="Webhook trigger"
+                      aria-label={tr("Webhook trigger")}
                       value={h.triggerOn}
                       onChange={(e) =>
                         setHooks(hooks.map((x) => (x === h ? { ...x, triggerOn: e.target.value } : x)))
                       }
                     >
-                      <option value="migration_success">Migration success</option>
-                      <option value="branch_checkout">Branch checkout</option>
+                      <option value="migration_success">{tr("Migration success")}</option>
+                      <option value="branch_checkout">{tr("Branch checkout")}</option>
                     </select>
                     <button type="button" onClick={() => setHooks(hooks.filter((x) => x !== h))}>
-                      Remove
+                      {tr("Remove")}
                     </button>
                   </div>
                 ))}
@@ -427,7 +427,7 @@ function Register({
                       setHooks([...hooks, { name: '', url: '', triggerOn: 'migration_success' }])
                     }
                   >
-                    Add webhook
+                    {tr("Add webhook")}
                   </button>
                 </div>
               </details>
@@ -435,24 +435,24 @@ function Register({
           )}
           {clone && (
             <>
-              <h2>Destination</h2>
+              <h2>{tr("Destination")}</h2>
               <p>
-                Use a new folder on the server. MCONTROL registers the cloned repository as a local project.
+                {tr("Use a new folder on the server. MCONTROL registers the cloned repository as a local project.")}
               </p>
             </>
           )}
           <div className="op-line">
             <button className="primary">
               {busy
-                ? 'Working…'
+                ? tr('Working…')
                 : demo
-                  ? 'Preview settings'
+                  ? tr('Preview settings')
                   : clone
-                    ? 'Clone and register'
-                    : 'Register project'}
+                    ? tr('Clone and register')
+                    : tr('Register project')}
             </button>
           </div>
-          {review && <p role="status">{review}</p>}
+          {review && <p role="status">{tr('Preview ready for ') + review + tr('. Nothing was saved.')}</p>}
         </section>
       </fieldset>
     </form>
@@ -461,7 +461,7 @@ function Register({
 export function ProjectSettings({ project, projectIndex, onAddProject, onCloneProject, startAdding }: Props) {
   const [tab, choose] = useState(startAdding || !project ? 'Register' : 'Overview');
   return (
-    <Page title="Settings" subtitle={project?.projectName || 'Workspace'} error="">
+    <Page title={tr("Settings")} subtitle={project?.projectName || tr('Workspace')} error="">
       <nav className="tool-tabs">
         {['Overview', 'Register', 'Clone', 'Access'].map((t) => (
           <button
@@ -470,7 +470,7 @@ export function ProjectSettings({ project, projectIndex, onAddProject, onClonePr
             aria-pressed={tab === t}
             onClick={() => choose(t)}
           >
-            {t}
+            {tr(t)}
           </button>
         ))}
       </nav>
@@ -479,8 +479,8 @@ export function ProjectSettings({ project, projectIndex, onAddProject, onClonePr
       ) : tab === 'Access' ? (
         demo ? (
           <section className="op-panel">
-            <h2>Local simulation</h2>
-            <p>Remote access and public tunnels are disabled in the demo.</p>
+            <h2>{tr("Local simulation")}</h2>
+            <p>{tr("Remote access and public tunnels are disabled in the demo.")}</p>
           </section>
         ) : (
           <Access />

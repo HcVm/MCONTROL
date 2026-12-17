@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { useEffect, useRef, useState } from 'react';
 import { Box, Terminal, Pause, Play, RefreshCw, Square, RotateCw, Search } from 'lucide-react';
 import './tools.css';
@@ -59,7 +60,7 @@ function Output({ path, name }: { path: string; name: string }) {
           }
         }
       } catch {
-        if (!signal.aborted) setError('Could not read output. Retrying…');
+        if (!signal.aborted) setError(tr('Could not read output. Retrying…'));
       } finally {
         if (!signal.aborted) timer = window.setTimeout(read, path.startsWith('docker') ? 5000 : 1800);
       }
@@ -83,36 +84,35 @@ function Output({ path, name }: { path: string; name: string }) {
         </strong>
         <button onClick={() => setPaused(!paused)}>
           {paused ? <Play /> : <Pause />}
-          {paused ? 'Resume' : 'Pause'}
+          {paused ? tr('Resume') : tr('Pause')}
         </button>
       </div>
       <div className="tool-row">
         <input
           type="search"
-          placeholder="Filter output"
-          aria-label="Filter output"
+          placeholder={tr("Filter output")}
+          aria-label={tr("Filter output")}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
-        <span>{visible.length} lines</span>
+        <span>{visible.length} {tr("lines")}</span>
       </div>
-      {error && <p role="alert">{error}</p>}
-      <div className="tool-screen" ref={box} tabIndex={0} aria-label="Output">
+      {error && <p role="alert">{tr(error)}</p>}
+      <div className="tool-screen" ref={box} tabIndex={0} aria-label={tr("Output")}>
         {visible.map((line, i) => (
           <div key={i}>
             <span>{i + 1}</span>
             <code>{line}</code>
           </div>
         ))}
-        {!visible.length && <p>{filter ? 'No matching lines.' : 'No output yet.'}</p>}
+        {!visible.length && <p>{filter ? tr('No matching lines.') : tr('No output yet.')}</p>}
       </div>
       <div className="tool-row">
         <label>
-          <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow
-          output
+          <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> {tr("Follow output")}
         </label>
         <button onClick={() => setHidden(hidden.length ? [] : lines)}>
-          {hidden.length ? 'Restore' : 'Clear view'}
+          {hidden.length ? tr('Restore') : tr('Clear view')}
         </button>
       </div>
     </section>
@@ -161,7 +161,7 @@ export function RuntimePanel({ projectIndex }: { projectIndex?: number }) {
                 detail: c.image,
                 status: c.status,
                 running: /^(up|running)\b/i.test(c.status),
-                extra: c.ports || 'No published ports',
+                extra: c.ports || '',
               }))
             : data.map((s: Script) => ({
                 id: s.name,
@@ -175,7 +175,7 @@ export function RuntimePanel({ projectIndex }: { projectIndex?: number }) {
           setError('');
         }
       } catch (e) {
-        if (!signal.aborted) setError(e instanceof Error ? e.message : 'Service unreachable');
+        if (!signal.aborted) setError(e instanceof Error ? e.message : tr('Service unreachable'));
       } finally {
         if (!signal.aborted) {
           setLoading(false);
@@ -191,7 +191,7 @@ export function RuntimePanel({ projectIndex }: { projectIndex?: number }) {
   }, [base, docker, version]);
 
   async function act(action: string, item?: Item) {
-    if (busy || (item && action !== 'start' && !confirm(action + ' ' + item.name + '?'))) return;
+    if (busy || (item && action !== 'start' && !confirm(tr(action==='restart'?'Restart':'Stop') + ' ' + item.name + '?'))) return;
     setBusy(true);
     setActionError('');
     try {
@@ -220,7 +220,7 @@ export function RuntimePanel({ projectIndex }: { projectIndex?: number }) {
       }
       refresh((v) => v + 1);
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Action failed');
+      setActionError(e instanceof Error ? e.message : tr('Action failed'));
     } finally {
       setBusy(false);
     }
@@ -242,9 +242,9 @@ export function RuntimePanel({ projectIndex }: { projectIndex?: number }) {
       <header className="overview-title">
         <div>
           <div className="project-line">
-            {running} running · {items.length} {docker ? 'containers' : 'scripts'}
+            {running} {tr("running ·")} {items.length} {docker ? tr('containers') : tr('scripts')}
           </div>
-          <h1>{docker ? 'Docker' : 'Tasks Console'}</h1>
+          <h1>{docker ? 'Docker' : tr('Tasks Console')}</h1>
         </div>
         <button
           className="btn btn-secondary"
@@ -254,24 +254,24 @@ export function RuntimePanel({ projectIndex }: { projectIndex?: number }) {
             refresh((v) => v + 1);
           }}
         >
-          <RefreshCw size={15} /> Refresh
+          <RefreshCw size={15} /> {tr("Refresh")}
         </button>
       </header>
-      {(error || actionError) && <p role="alert">{error || actionError}</p>}
+      {(error || actionError) && <p role="alert">{tr(error || actionError)}</p>}
       <div className="runtime-grid">
         <div>
           <div className="tool-row">
             <Search size={16} />
             <input
               type="search"
-              aria-label="Search resources"
-              placeholder={docker ? 'Name, image or port' : 'Script or command'}
+              aria-label={tr("Search resources")}
+              placeholder={docker ? tr('Name, image or port') : tr('Script or command')}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
-            <select aria-label="Status" value={state} onChange={(e) => setState(e.target.value)}>
+            <select aria-label={tr("Status")} value={state} onChange={(e) => setState(e.target.value)}>
               {['All', 'Running', docker ? 'Stopped' : 'Idle'].map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s}>{tr(s)}</option>
               ))}
             </select>
           </div>
@@ -284,24 +284,24 @@ export function RuntimePanel({ projectIndex }: { projectIndex?: number }) {
                   </strong>
                   <code>{x.detail}</code>
                   <small>
-                    <span className={x.running ? 'live' : ''}>{x.status}</span> {docker && x.id.slice(0, 12)}{' '}
-                    {x.extra}
+                    <span className={x.running ? 'live' : ''}>{tr(x.status)}</span> {docker && x.id.slice(0, 12)}{' '}
+                    {docker && !x.extra ? tr('No published ports') : x.extra}
                   </small>
                 </button>
                 <div>
                   <button
                     disabled={busy || !!error}
-                    aria-label={(x.running ? 'Stop ' : 'Start ') + x.name}
+                    aria-label={(x.running ? tr('Stop ') : tr('Start ')) + x.name}
                     onClick={() => act(x.running ? 'stop' : 'start', x)}
                   >
                     {x.running ? <Square /> : <Play />}
-                    {x.running ? 'Stop' : 'Start'}
+                    {x.running ? tr('Stop') : tr('Start')}
                   </button>
                   {docker && (
                     <button
                       disabled={busy || !!error}
-                      title="Restart"
-                      aria-label={'Restart ' + x.name}
+                      title={tr("Restart")}
+                      aria-label={tr('Restart ') + x.name}
                       onClick={() => act('restart', x)}
                     >
                       <RotateCw />
@@ -313,18 +313,18 @@ export function RuntimePanel({ projectIndex }: { projectIndex?: number }) {
             {!list.length && (
               <p>
                 {loading
-                  ? 'Loading…'
+                  ? tr('Loading…')
                   : items.length
-                    ? 'No matching results.'
+                    ? tr('No matching results.')
                     : docker
-                      ? 'No containers found.'
-                      : 'No scripts found.'}
+                      ? tr('No containers found.')
+                      : tr('No scripts found.')}
               </p>
             )}
           </div>
           {!docker &&
             (demo ? (
-              <p>Demo · Use the listed scripts. Custom commands are disabled.</p>
+              <p>{tr("Demo · Use the listed scripts. Custom commands are disabled.")}</p>
             ) : (
               <form
                 onSubmit={(e) => {
@@ -334,13 +334,13 @@ export function RuntimePanel({ projectIndex }: { projectIndex?: number }) {
               >
                 <div className="tool-row">
                   <input
-                    aria-label="Custom command"
-                    placeholder="Run a custom command"
+                    aria-label={tr("Custom command")}
+                    placeholder={tr("Run a custom command")}
                     value={command}
                     onChange={(e) => setCommand(e.target.value)}
                   />
                   <button disabled={busy || !command.trim()}>
-                    <Play /> Run
+                    <Play /> {tr("Run")}
                   </button>
                 </div>
                 {history.map((cmd) => (

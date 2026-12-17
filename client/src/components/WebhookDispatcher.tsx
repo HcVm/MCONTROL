@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { useState } from 'react';
 import { Page } from './operations';
 import { projectApi, request, useData, message, demo } from './operationsApi';
@@ -36,15 +37,15 @@ function Details({ value }: { value: Capture | Result }) {
           </span>
         )}
       </h2>
-      {'receivedAt' in value && <p>{new Date(value.receivedAt).toLocaleString()}</p>}
+      {'receivedAt' in value && <p>{new Date(value.receivedAt).toLocaleString(document.documentElement.lang)}</p>}
       <pre>{typeof value.body === 'string' ? value.body : json(value.body)}</pre>
       <details>
-        <summary>Headers</summary>
+        <summary>{tr("Headers")}</summary>
         <pre>{json(headers)}</pre>
       </details>
       {'query' in value && (
         <details>
-          <summary>Query parameters</summary>
+          <summary>{tr("Query parameters")}</summary>
           <pre>{json(value.query)}</pre>
         </details>
       )}
@@ -66,7 +67,7 @@ function Inbox({ base }: { base: string }) {
   );
   const selected = rows.find((w) => w.id === id) ?? rows[0];
   async function remove() {
-    if (!confirm('Clear all captured requests from the shared listener?')) return;
+    if (!confirm(tr('Clear all captured requests from the shared listener?'))) return;
     clear(true);
     setIssue('');
     try {
@@ -81,18 +82,18 @@ function Inbox({ base }: { base: string }) {
   }
   return (
     <>
-      <p>{demo ? 'Simulated inbox' : 'Shared listener · http://localhost:5000/api/webhooks/listener'}</p>
+      <p>{demo ? tr('Simulated inbox') : tr('Shared listener · http://localhost:5000/api/webhooks/listener')}</p>
       <div className="op-bar">
         <input
           type="search"
-          placeholder="Find requests"
+          placeholder={tr("Find requests")}
           value={search}
           onChange={(e) => find(e.target.value)}
         />
-        <button onClick={() => pause(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
-        <button onClick={refresh}>Refresh</button>
+        <button onClick={() => pause(!paused)}>{paused ? tr('Resume') : tr('Pause')}</button>
+        <button onClick={refresh}>{tr("Refresh")}</button>
         <button disabled={loading || clearing || !data?.webhooks.length} onClick={remove}>
-          Clear all
+          {tr("Clear all")}
         </button>
       </div>
       {(issue || error) && <p role="alert">{issue || error}</p>}
@@ -103,10 +104,10 @@ function Inbox({ base }: { base: string }) {
               <strong>
                 {w.method} {w.path}
               </strong>
-              <small>{new Date(w.receivedAt).toLocaleString()}</small>
+              <small>{new Date(w.receivedAt).toLocaleString(document.documentElement.lang)}</small>
             </button>
           ))}
-          {!rows.length && <p>{loading ? 'Loading…' : 'No matching requests.'}</p>}
+          {!rows.length && <p>{loading ? tr('Loading…') : tr('No matching requests.')}</p>}
         </section>
         {selected && <Details value={selected} />}
       </div>
@@ -136,7 +137,7 @@ export function WebhookDispatcher({ projectIndex }: { projectIndex: number }) {
         edit(json(body));
         return;
       }
-      if (!/^https?:\/\//i.test(url)) throw new Error('Enter an HTTP or HTTPS URL.');
+      if (!/^https?:\/\//i.test(url)) throw new Error(tr('Enter an HTTP or HTTPS URL.'));
       setBusy(true);
       show(await request<Result>(base + 'trigger', { url, payload: body }));
     } catch (e) {
@@ -146,20 +147,20 @@ export function WebhookDispatcher({ projectIndex }: { projectIndex: number }) {
     }
   }
   return (
-    <Page title="Webhooks" subtitle={demo ? 'Local simulation' : 'HTTP requests'} error={inbox ? '' : error}>
+    <Page title="Webhooks" subtitle={demo ? tr('Local simulation') : tr('HTTP requests')} error={inbox ? '' : error}>
       <nav className="tool-tabs">
         <button aria-pressed={!inbox} onClick={() => open(false)}>
-          Send request
+          {tr("Send request")}
         </button>
         <button aria-pressed={inbox} onClick={() => open(true)}>
-          Inbox
+          {tr("Inbox")}
         </button>
       </nav>
       {inbox ? (
         <Inbox base={base} />
       ) : (
         <>
-          {demo && <p>Requests stay in this tab. Send an event to inspect it in the inbox.</p>}
+          {demo && <p>{tr("Requests stay in this tab. Send an event to inspect it in the inbox.")}</p>}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -174,7 +175,7 @@ export function WebhookDispatcher({ projectIndex }: { projectIndex: number }) {
                 readOnly={demo}
                 disabled={busy}
                 placeholder="https://…"
-                aria-label="Destination URL"
+                aria-label={tr("Destination URL")}
                 value={url}
                 onChange={(e) => {
                   target(e.target.value);
@@ -182,20 +183,20 @@ export function WebhookDispatcher({ projectIndex }: { projectIndex: number }) {
                 }}
               />
               <button className="primary" disabled={busy}>
-                {busy ? 'Sending…' : demo ? 'Simulate POST' : 'Send POST'}
+                {busy ? tr('Sending…') : demo ? tr('Simulate POST') : tr('Send POST')}
               </button>
             </div>
             <div className="op-split">
               <section className="op-panel">
                 <div className="tool-row">
-                  <strong>JSON body</strong>
+                  <strong>{tr("JSON body")}</strong>
                   <button type="button" disabled={busy} onClick={() => send(true)}>
-                    Format JSON
+                    {tr("Format JSON")}
                   </button>
                 </div>
                 <textarea
                   spellCheck={false}
-                  aria-label="JSON body"
+                  aria-label={tr("JSON body")}
                   rows={15}
                   disabled={busy}
                   value={payload}
@@ -209,11 +210,11 @@ export function WebhookDispatcher({ projectIndex }: { projectIndex: number }) {
                 <Details value={result} />
               ) : (
                 <section className="op-panel">
-                  <h2>Response</h2>
+                  <h2>{tr("Response")}</h2>
                   <p>
                     {busy
-                      ? 'Waiting for response…'
-                      : 'Send a request to inspect its status, headers and body.'}
+                      ? tr('Waiting for response…')
+                      : tr('Send a request to inspect its status, headers and body.')}
                   </p>
                 </section>
               )}

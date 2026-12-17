@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { useState } from 'react';
 import { FileCode2, Check, Plus } from 'lucide-react';
 import { Page } from './operations';
@@ -45,11 +46,11 @@ export function MigrationsMatrix({
     run(async () => {
       setPreview(undefined);
       const result = await request<{ content: string }>(base + '/' + encodeURIComponent(m.id) + '/content');
-      setPreview({ name: m.fileName, code: result.content || 'Empty migration' });
+      setPreview({ name: m.fileName, code: result.content || tr('Empty migration') });
     });
   }
   function apply(m: Migration, c: string) {
-    if (!confirm((demo ? 'Simulate applying ' : 'Apply ') + m.fileName + ' to ' + c + '?')) return;
+    if (!confirm((demo ? tr('Simulate applying ') : tr('Apply ')) + m.fileName + tr(' to ') + tr(c) + '?')) return;
     run(async () => {
       await request(base + '/apply', { migrationId: m.id, environment: c });
       refresh();
@@ -57,8 +58,8 @@ export function MigrationsMatrix({
   }
   return (
     <Page
-      title="Migrations"
-      subtitle={data.length + ' files · ' + environments.length + ' environments'}
+      title={tr("Migrations")}
+      subtitle={data.length + tr(' files · ') + environments.length + tr(' environments')}
       error={issue || error}
       busy={busy || loading}
       refresh={refresh}
@@ -66,7 +67,7 @@ export function MigrationsMatrix({
         !demo && (
           <button className="btn btn-secondary" onClick={() => setCreating(!creating)}>
             <Plus size={15} />
-            {creating ? 'Cancel' : 'New migration'}
+            {creating ? tr('Cancel') : tr('New migration')}
           </button>
         )
       }
@@ -84,41 +85,41 @@ export function MigrationsMatrix({
             });
           }}
         >
-          <input required name="description" placeholder="Migration description" pattern=".*\S.*" />
-          <select name="templateType" aria-label="Template">
-            <option value="blank">Blank SQL</option>
-            <option value="create_table">Create table</option>
-            <option value="add_column">Add column</option>
+          <input required name="description" placeholder={tr("Migration description")} pattern=".*\S.*" />
+          <select name="templateType" aria-label={tr("Template")}>
+            <option value="blank">{tr("Blank SQL")}</option>
+            <option value="create_table">{tr("Create table")}</option>
+            <option value="add_column">{tr("Add column")}</option>
           </select>
-          <button disabled={busy}>Create file</button>
+          <button disabled={busy}>{tr("Create file")}</button>
         </form>
       )}
       <div className="op-bar">
         <input
           type="search"
-          placeholder="Find migrations"
+          placeholder={tr("Find migrations")}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
-        <select aria-label="Environment" value={env} onChange={(e) => setEnv(e.target.value)}>
-          <option value="">All environments</option>
+        <select aria-label={tr("Environment")} value={env} onChange={(e) => setEnv(e.target.value)}>
+          <option value="">{tr("All environments")}</option>
           {environments.map((c) => (
-            <option key={c}>{c}</option>
+            <option key={c} value={c}>{tr(c)}</option>
           ))}
         </select>
-        <select aria-label="Migration status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
-          <option value="pending">Pending</option>
-          <option value="applied">Applied</option>
-          <option value="failed">Failed</option>
-          <option value="unavailable">Unavailable</option>
+        <select aria-label={tr("Migration status")} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">{tr("All statuses")}</option>
+          <option value="pending">{tr("Pending")}</option>
+          <option value="applied">{tr("Applied")}</option>
+          <option value="failed">{tr("Failed migration")}</option>
+          <option value="unavailable">{tr("Unavailable")}</option>
         </select>
       </div>
       {preview && (
         <section className="op-panel">
           <div className="tool-row">
             <strong>{preview.name}</strong>
-            <button onClick={() => setPreview(undefined)}>Close</button>
+            <button onClick={() => setPreview(undefined)}>{tr("Close")}</button>
           </div>
           <pre>{preview.code}</pre>
         </section>
@@ -127,17 +128,17 @@ export function MigrationsMatrix({
         <table>
           <thead>
             <tr>
-              <th>Migration</th>
+              <th>{tr("Migration")}</th>
               {columns.map((c) => (
                 <th key={c}>
-                  {c}
+                  {tr(c)}
                   <small>
                     {data.some((m) => m.environments[c]?.status === 'unavailable')
-                      ? 'Unavailable'
+                      ? tr('Unavailable')
                       : data.filter((m) => m.environments[c]?.status === 'applied').length +
                         ' / ' +
                         data.length +
-                        ' applied'}
+                        tr(' applied')}
                   </small>
                 </th>
               ))}
@@ -156,22 +157,22 @@ export function MigrationsMatrix({
                 {columns.map((c) => {
                   const state = m.environments[c];
                   return (
-                    <td key={c} data-label={c}>
+                    <td key={c} data-label={tr(c)}>
                       {state?.status === 'applied' ? (
                         <span className="ok" title={state.appliedAt}>
-                          <Check size={15} /> Applied
+                          <Check size={15} /> {tr("Applied")}
                         </span>
                       ) : state && ['pending', 'failed'].includes(state.status) ? (
                         <button
                           className="pending"
                           disabled={busy || loading || !!error}
                           onClick={() => apply(m, c)}
-                          aria-label={'Apply ' + m.name + ' to ' + c}
+                          aria-label={tr('Apply ') + m.name + tr(' to ') + tr(c)}
                         >
-                          {state.status === 'failed' ? 'Failed · Retry' : 'Pending · Apply'}
+                          {state.status === 'failed' ? tr('Failed · Retry') : tr('Pending · Apply')}
                         </button>
                       ) : (
-                        'Unavailable'
+                        tr('Unavailable')
                       )}
                     </td>
                   );
@@ -181,7 +182,7 @@ export function MigrationsMatrix({
           </tbody>
         </table>
         {!visible.length && (
-          <p>{loading ? 'Loading migrations…' : error ? 'Data unavailable.' : 'No matching migrations.'}</p>
+          <p>{loading ? tr('Loading migrations…') : error ? tr('Data unavailable.') : tr('No matching migrations.')}</p>
         )}
       </section>
     </Page>

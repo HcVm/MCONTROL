@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { useState } from 'react';
 import { Package, Trash2 } from 'lucide-react';
 import { Page } from './operations';
@@ -28,7 +29,7 @@ export function DependencyManager({ projectIndex }: { projectIndex: number }) {
       (!group || x.g === group) && (x.pkg + ' ' + x.version).toLowerCase().includes(search.toLowerCase()),
   );
   async function change(pkg: string, remove = false) {
-    if (!confirm((remove ? 'Remove ' : 'Install ') + pkg + (demo ? ' in the demo?' : ' in this project?')))
+    if (!confirm((remove ? tr('Remove ') : tr('Install ')) + pkg + (demo ? tr(' in the demo?') : tr(' in this project?'))))
       return;
     post(true);
     setIssue('');
@@ -48,8 +49,8 @@ export function DependencyManager({ projectIndex }: { projectIndex: number }) {
   }
   return (
     <Page
-      title="Packages"
-      subtitle={all.length + ' dependencies'}
+      title={tr("Packages")}
+      subtitle={all.length + tr(' dependencies')}
       error={issue || error}
       refresh={refresh}
       busy={loading || posting}
@@ -63,28 +64,27 @@ export function DependencyManager({ projectIndex }: { projectIndex: number }) {
       >
         <input
           required
-          placeholder="Package name or name@version"
+          placeholder={tr("Package name or name@version")}
           value={name}
           onChange={(e) => type(e.target.value)}
         />
         <select
-          aria-label="Install scope"
+          aria-label={tr("Install scope")}
           value={dev ? 'dev' : 'prod'}
           onChange={(e) => setDev(e.target.value === 'dev')}
         >
-          <option value="prod">Production</option>
-          <option value="dev">Development</option>
+          <option value="prod">{tr("Production")}</option>
+          <option value="dev">{tr("Development")}</option>
         </select>
         <button className="primary" disabled={busy || !!error || !name.trim()}>
-          Install
+          {tr("Install")}
         </button>
       </form>
-      {demo && <p>Simulated installs only. Try date-fns@4.1.0.</p>}
+      {demo && <p>{tr("Simulated installs only. Try date-fns@4.1.0.")}</p>}
       {operation && (
         <details className="op-panel" open={operation.running || operation.success === false}>
           <summary>
-            {operation.running ? 'In progress' : operation.success ? 'Completed' : 'Failed or stopped'} ·
-            Package manager output
+            {operation.running ? tr('In progress') : operation.success ? tr('Completed') : tr('Failed or stopped')} {tr("· Package manager output")}
           </summary>
           <pre>{operation.logs.join('\n')}</pre>
         </details>
@@ -92,14 +92,14 @@ export function DependencyManager({ projectIndex }: { projectIndex: number }) {
       <div className="op-bar">
         <input
           type="search"
-          placeholder="Find packages or versions"
+          placeholder={tr("Find packages or versions")}
           value={search}
           onChange={(e) => find(e.target.value)}
         />
-        <select aria-label="Filter scope" value={group} onChange={(e) => choose(e.target.value)}>
-          <option value="">All packages</option>
-          <option value="dependencies">Production</option>
-          <option value="devDependencies">Development</option>
+        <select aria-label={tr("Filter scope")} value={group} onChange={(e) => choose(e.target.value)}>
+          <option value="">{tr("All packages")}</option>
+          <option value="dependencies">{tr("Production")}</option>
+          <option value="devDependencies">{tr("Development")}</option>
         </select>
       </div>
       <section className="op-panel">
@@ -109,13 +109,13 @@ export function DependencyManager({ projectIndex }: { projectIndex: number }) {
               <Package /> {pkg}
             </strong>
             <code>{version}</code>
-            <small>{g === 'dependencies' ? 'Production' : 'Development'}</small>
-            <button aria-label={'Remove ' + pkg} disabled={busy || !!error} onClick={() => change(pkg, true)}>
+            <small>{g === 'dependencies' ? tr('Production') : tr('Development')}</small>
+            <button aria-label={tr('Remove ') + pkg} disabled={busy || !!error} onClick={() => change(pkg, true)}>
               <Trash2 />
             </button>
           </div>
         ))}
-        {!rows.length && <p>{loading ? 'Loading packages…' : 'No matching packages.'}</p>}
+        {!rows.length && <p>{loading ? tr('Loading packages…') : tr('No matching packages.')}</p>}
       </section>
     </Page>
   );

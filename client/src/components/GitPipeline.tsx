@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { GitBranch } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 
@@ -96,12 +97,12 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
     try {
       const res = await onMergeBranch(branchName);
       if (res.success) {
-        alert(`Successfully merged ${branchName} into current branch!`);
+        alert(`${tr("Successfully merged ")}${branchName}${tr(" into current branch!")}`);
       } else {
         if (res.conflicts && res.conflicts.length > 0) {
-          alert(`Merge conflict occurred. Please resolve conflicts in the Conflict Resolver HUD.`);
+          alert(tr(`Merge conflict occurred. Please resolve conflicts in the Conflict Resolver HUD.`));
         } else {
-          alert(`Merge failed: ${res.message}`);
+          alert(`${tr("Merge failed: ")}${res.message}`);
         }
       }
     } finally {
@@ -114,7 +115,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
     try {
       await onResolveConflict(filePath, resolution);
     } catch (err) {
-      alert('Failed to resolve conflict.');
+      alert(tr('Failed to resolve conflict.'));
     }
   };
 
@@ -128,10 +129,10 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
       if (res.ok) {
         setCustomResolveContent(data.content || '');
       } else {
-        alert(data.error || 'Failed to fetch conflicted file content.');
+        alert(data.error || tr('Failed to fetch conflicted file content.'));
       }
     } catch {
-      alert('Network error fetching conflicted file.');
+      alert(tr('Network error fetching conflicted file.'));
     } finally {
       setLoadingCustomResolve(false);
     }
@@ -146,12 +147,12 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
       setCustomResolveFile('');
       setCustomResolveContent('');
     } catch (err) {
-      alert('Failed to resolve custom conflict.');
+      alert(tr('Failed to resolve custom conflict.'));
     }
   };
 
   const handleRevert = async (hash: string) => {
-    if (!confirm(`Are you sure you want to revert commit ${hash.substring(0, 7)}?`)) return;
+    if (!confirm(`${tr("Are you sure you want to revert commit ")}${hash.substring(0, 7)}?`)) return;
     try {
       const res = await fetch(`http://localhost:5000/api/projects/${projectIndex}/git/revert`, {
         method: 'POST',
@@ -159,24 +160,24 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
         body: JSON.stringify({ hash })
       });
       if (res.ok) {
-        alert('Reverted successfully!');
+        alert(tr('Reverted successfully!'));
         onRefresh();
       } else {
         const data = await res.json();
-        alert(`Failed to revert: ${data.error}`);
+        alert(`${tr("Failed to revert: ")}${data.error}`);
       }
     } catch {
-      alert('Network error reverting commit.');
+      alert(tr('Network error reverting commit.'));
     }
   };
 
   const handleReset = async (hash: string, mode: 'soft' | 'hard') => {
     if (mode === 'hard') {
-      if (!confirm(`WARNING: Hard resetting to ${hash.substring(0, 7)} will delete all uncommitted changes and newer commits. Are you absolutely sure?`)) {
+      if (!confirm(`${tr("WARNING: Hard resetting to ")}${hash.substring(0, 7)}${tr(" will delete all uncommitted changes and newer commits. Are you absolutely sure?")}`)) {
         return;
       }
     } else {
-      if (!confirm(`Are you sure you want to soft reset to commit ${hash.substring(0, 7)}?`)) return;
+      if (!confirm(`${tr("Are you sure you want to soft reset to commit ")}${hash.substring(0, 7)}?`)) return;
     }
 
     try {
@@ -186,14 +187,14 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
         body: JSON.stringify({ hash, mode })
       });
       if (res.ok) {
-        alert('Reset successfully!');
+        alert(tr('Reset successfully!'));
         onRefresh();
       } else {
         const data = await res.json();
-        alert(`Failed to reset: ${data.error}`);
+        alert(`${tr("Failed to reset: ")}${data.error}`);
       }
     } catch {
-      alert('Network error resetting commit.');
+      alert(tr('Network error resetting commit.'));
     }
   };
 
@@ -261,14 +262,14 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
         method: 'POST'
       });
       if (res.ok) {
-        alert('Submodules successfully initialized/updated!');
+        alert(tr('Submodules successfully initialized/updated!'));
         fetchSubmodules();
       } else {
         const err = await res.json();
-        alert(`Failed to update submodules: ${err.error || 'Unknown error'}`);
+        alert(`${tr("Failed to update submodules: ")}${err.error || tr('Unknown error')}`);
       }
     } catch {
-      alert('Network error updating submodules.');
+      alert(tr('Network error updating submodules.'));
     } finally {
       setUpdatingSubmodules(false);
     }
@@ -281,14 +282,14 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
         method: 'POST'
       });
       if (res.ok) {
-        alert('Submodules successfully synced!');
+        alert(tr('Submodules successfully synced!'));
         fetchSubmodules();
       } else {
         const err = await res.json();
-        alert(`Failed to sync submodules: ${err.error || 'Unknown error'}`);
+        alert(`${tr("Failed to sync submodules: ")}${err.error || tr('Unknown error')}`);
       }
     } catch {
-      alert('Network error syncing submodules.');
+      alert(tr('Network error syncing submodules.'));
     } finally {
       setSyncingSubmodules(false);
     }
@@ -307,10 +308,10 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
         fetchStashes();
       } else {
         const err = await res.json();
-        alert(`Failed to stash: ${err.error}`);
+        alert(`${tr("Failed to stash: ")}${err.error}`);
       }
     } catch {
-      alert('Network error stashing work.');
+      alert(tr('Network error stashing work.'));
     }
   };
 
@@ -326,15 +327,15 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
         fetchStashes();
       } else {
         const err = await res.json();
-        alert(`Failed to pop stash: ${err.error}`);
+        alert(`${tr("Failed to pop stash: ")}${err.error}`);
       }
     } catch {
-      alert('Network error popping stash.');
+      alert(tr('Network error popping stash.'));
     }
   };
 
   const handleDropStash = async (index: number) => {
-    if (!confirm(`Are you sure you want to drop stash@{${index}}?`)) return;
+    if (!confirm(`${tr("Are you sure you want to drop stash@{")}${index}}?`)) return;
     try {
       const res = await fetch(`http://localhost:5000/api/projects/${projectIndex}/git/stash/drop`, {
         method: 'POST',
@@ -345,10 +346,10 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
         fetchStashes();
       } else {
         const err = await res.json();
-        alert(`Failed to drop stash: ${err.error}`);
+        alert(`${tr("Failed to drop stash: ")}${err.error}`);
       }
     } catch {
-      alert('Network error dropping stash.');
+      alert(tr('Network error dropping stash.'));
     }
   };
 
@@ -368,10 +369,10 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
         fetchTags();
       } else {
         const err = await res.json();
-        alert(`Failed to create tag: ${err.error}`);
+        alert(`${tr("Failed to create tag: ")}${err.error}`);
       }
     } catch {
-      alert('Network error creating version tag.');
+      alert(tr('Network error creating version tag.'));
     } finally {
       setCreatingTag(false);
     }
@@ -385,13 +386,13 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
         body: JSON.stringify({ name })
       });
       if (res.ok) {
-        alert(`Successfully pushed tag ${name} to remote!`);
+        alert(`${tr("Successfully pushed tag ")}${name}${tr(" to remote!")}`);
       } else {
         const err = await res.json();
-        alert(`Failed to push tag: ${err.error}`);
+        alert(`${tr("Failed to push tag: ")}${err.error}`);
       }
     } catch {
-      alert('Network error pushing version tag.');
+      alert(tr('Network error pushing version tag.'));
     }
   };
 
@@ -450,10 +451,10 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
     try {
       await onCommit(commitMessage, selectedFiles);
       setCommitMessage('');
-      alert('Successfully committed!');
+      alert(tr('Successfully committed!'));
       onRefresh();
     } catch (err) {
-      alert('Commit failed');
+      alert(tr('Commit failed'));
     } finally {
       setCommitting(false);
     }
@@ -464,10 +465,10 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
     setPulling(true);
     try {
       await onPullBranch();
-      alert('Workspace pulled successfully!');
+      alert(tr('Workspace pulled successfully!'));
       onRefresh();
     } catch (err) {
-      alert('Pull failed');
+      alert(tr('Pull failed'));
     } finally {
       setPulling(false);
     }
@@ -480,20 +481,20 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
     switch (ciStatus) {
       case 'success':
         return (
-          <span className="badge badge-success" title="CI/CD Passed">
-            <span className="badge-dot" /> Passed
+          <span className="badge badge-success" title={tr("CI/CD Passed")}>
+            <span className="badge-dot" /> {tr("Passed")}
           </span>
         );
       case 'failed':
         return (
-          <span className="badge badge-error" title="CI/CD Failed">
-            <span className="badge-dot" /> Failed
+          <span className="badge badge-error" title={tr("CI/CD Failed")}>
+            <span className="badge-dot" /> {tr("Failed")}
           </span>
         );
       case 'running':
         return (
-          <span className="badge badge-warning" title="CI/CD Building">
-            <span className="badge-dot" style={{ animation: 'pulse 1.5s infinite' }} /> Running
+          <span className="badge badge-warning" title={tr("CI/CD Building")}>
+            <span className="badge-dot" style={{ animation: 'pulse 1.5s infinite' }} /> {tr("Running")}
           </span>
         );
       default:
@@ -513,14 +514,14 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
   return (
     <div className="overview tools git-tool">
       <header className="overview-title">
-        <div><div className="project-line">{activeBranch?.name || 'Repository'} · {allStatusFiles.length} changed</div><h1>Git Pipeline</h1></div>
+        <div><div className="project-line">{activeBranch?.name || tr('Repository')} · {allStatusFiles.length} {tr("changed")}</div><h1>{tr("Git Pipeline")}</h1></div>
         <div className="tool-actions">
-          {onPullBranch && !demo && <button onClick={handlePullClick} className="btn btn-secondary" disabled={pulling || loading}>{pulling?'Pulling…':'Pull remote'}</button>}
-          <button className="btn btn-secondary" disabled={loading} onClick={()=>{onRefresh();fetchStashes();fetchTags();fetchSubmodules()}}>{loading?'Refreshing…':'Refresh'}</button>
+          {onPullBranch && !demo && <button onClick={handlePullClick} className="btn btn-secondary" disabled={pulling || loading}>{pulling?tr('Pulling…'):tr('Pull remote')}</button>}
+          <button className="btn btn-secondary" disabled={loading} onClick={()=>{onRefresh();fetchStashes();fetchTags();fetchSubmodules()}}>{loading?tr('Refreshing…'):tr('Refresh')}</button>
         </div>
       </header>
-      <nav className="tool-tabs" aria-label="Git views">
-        {['Changes','Branches','Stashes & tags'].map(tab=><button key={tab} aria-pressed={section===tab} onClick={()=>{setSearch('');setSection(tab)}}>{tab}</button>)}
+      <nav className="tool-tabs" aria-label={tr("Git views")}>
+        {['Changes','Branches','Stashes & tags'].map(tab=><button key={tab} aria-pressed={section===tab} onClick={()=>{setSearch('');setSection(tab)}}>{tr(tab)}</button>)}
       </nav>
       {section==='Changes' && <div style={styles.layoutGrid}>
         <div className="git-stack">
@@ -530,7 +531,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
               <div style={styles.activeHeader}>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <span className="badge badge-info">
-                    <span className="badge-dot" /> Active Branch
+                    <span className="badge-dot" /> {tr("Active Branch")}
                   </span>
                   {!demo && onPushBranch && (
                     <button
@@ -538,7 +539,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                       className="btn btn-secondary"
                       style={{ height: '24px', padding: '0 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
-                      Push to Remote
+                      {tr("Push to Remote")}
                     </button>
                   )}
                   {activeBranch.remoteMeta?.prNumber && activeBranch.remoteMeta?.prUrl && (
@@ -561,7 +562,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
               <div style={styles.commitDetails}>
                 <div style={styles.commitMsg}>"{activeBranch.lastCommitMessage}"</div>
                 <div style={styles.commitMeta}>
-                  Author: <strong>{activeBranch.lastCommitAuthor}</strong> • {new Date(activeBranch.lastCommitDate).toLocaleString()}
+                  {tr("Author:")} <strong>{activeBranch.lastCommitAuthor}</strong> • {new Date(activeBranch.lastCommitDate).toLocaleString(document.documentElement.lang)}
                 </div>
               </div>
             </div>
@@ -570,16 +571,16 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
           {/* Conflict Resolver HUD */}
           {gitStatus && gitStatus.conflictedFiles && gitStatus.conflictedFiles.length > 0 && (
             <div className="glass-panel" style={{ padding: '24px', border: '1px solid rgba(239, 68, 68, 0.2)', background: 'rgba(239, 68, 68, 0.02)', marginBottom: '24px' }}>
-              <h3 style={{ ...styles.sectionHeading, marginTop: 0, color: '#f87171' }}>Merge Conflicts Detected</h3>
+              <h3 style={{ ...styles.sectionHeading, marginTop: 0, color: '#f87171' }}>{tr("Merge Conflicts Detected")}</h3>
               <p style={{ fontSize: '13px', color: 'var(--color-smoke)', marginBottom: '16px' }}>
-                Resolve conflicts in these files before you can commit changes:
+                {tr("Resolve conflicts in these files before you can commit changes:")}
               </p>
               <div style={styles.filesList}>
                 {gitStatus.conflictedFiles.map((f: string) => (
                   <div key={f} style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px', background: 'rgba(239,68,68,0.03)', border: '1px solid rgba(239,68,68,0.1)', borderRadius: '10px', marginBottom: '8px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '13px', color: 'var(--color-bone)', fontWeight: 500, wordBreak: 'break-all' }}>{f}</span>
-                      <span style={{ fontSize: '11px', color: '#f87171', background: 'rgba(239,68,68,0.1)', padding: '2px 8px', borderRadius: '4px' }}>Conflicted</span>
+                      <span style={{ fontSize: '11px', color: '#f87171', background: 'rgba(239,68,68,0.1)', padding: '2px 8px', borderRadius: '4px' }}>{tr("Conflicted")}</span>
                     </div>
                     <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
                       <button
@@ -588,7 +589,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                         className="btn btn-secondary"
                         style={{ height: '28px', fontSize: '12px', padding: '0 10px' }}
                       >
-                        Keep Ours
+                        {tr("Keep Ours")}
                       </button>
                       <button
                         type="button"
@@ -596,7 +597,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                         className="btn btn-secondary"
                         style={{ height: '28px', fontSize: '12px', padding: '0 10px' }}
                       >
-                        Keep Theirs
+                        {tr("Keep Theirs")}
                       </button>
                       <button
                         type="button"
@@ -604,7 +605,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                         className="btn btn-secondary"
                         style={{ height: '28px', fontSize: '12px', padding: '0 10px' }}
                       >
-                        Edit Raw
+                        {tr("Edit Raw")}
                       </button>
                     </div>
                   </div>
@@ -616,18 +617,18 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
           {/* Commit Changes Panel */}
           {gitStatus && !gitStatus.isClean && (
             <div className="glass-panel" style={{ padding: '24px' }}>
-              <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>Commit Changes</h3>
+              <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>{tr("Commit Changes")}</h3>
               <form onSubmit={handleCommitSubmit}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <span style={{ fontSize: '13px', color: 'var(--color-smoke)' }}>
-                    Select files to stage and commit:
+                    {tr("Select files to stage and commit:")}
                   </span>
                   <button
                     type="button"
                     onClick={handleSelectAllToggle}
                     style={styles.textLinkBtn}
                   >
-                    {selectedFiles.length === allStatusFiles.length ? 'Deselect All' : 'Select All'}
+                    {selectedFiles.length === allStatusFiles.length ? tr('Deselect All') : tr('Select All')}
                   </button>
                 </div>
 
@@ -649,9 +650,9 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                           type="button"
                           onClick={() => onViewFileDiff(f)}
                           style={styles.fileDiffBtn}
-                          title="View changes in this file"
+                          title={tr("View changes in this file")}
                         >
-                          Diff
+                          {tr("Diff")}
                         </button>
                       )}
                     </div>
@@ -675,7 +676,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                 <div style={{ marginTop: '16px' }}>
                   <input
                     type="text"
-                    placeholder="Enter commit message..."
+                    placeholder={tr("Enter commit message...")}
                     value={commitMessage}
                     onChange={(e) => setCommitMessage(e.target.value)}
                     required
@@ -689,18 +690,18 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                   disabled={committing || selectedFiles.length === 0 || !commitMessage.trim()}
                   style={{ width: '100%', marginTop: '12px', padding: '10px' }}
                 >
-                  {committing ? 'Committing...' : `Commit ${selectedFiles.length} Selected Files`}
+                  {committing ? tr('Committing...') : `${tr("Commit ")}${selectedFiles.length}${tr(" Selected Files")}`}
                 </button>
               </form>
             </div>
           )}
-          {gitStatus?.isClean && <p>Working tree clean</p>}
+          {gitStatus?.isClean && <p>{tr("Working tree clean")}</p>}
         </div>
         <div className="git-stack">
           {/* Commit Logs Timeline */}
           <div className="glass-panel" style={{ padding: '24px' }}>
-            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>Recent commits</h3>
-            <input type="search" aria-label="Search commits" placeholder="Message, author or hash" value={search} onChange={e=>setSearch(e.target.value)}/>
+            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>{tr("Recent commits")}</h3>
+            <input type="search" aria-label={tr("Search commits")} placeholder={tr("Message, author or hash")} value={search} onChange={e=>setSearch(e.target.value)}/>
             <div style={styles.logTimeline}>
               {commits.length > 0 ? (
                 commits.map((log) => (
@@ -709,35 +710,35 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                     <div style={styles.logContent}>
                       <div style={styles.logHeaderRow}>
                         <span style={styles.logHash}>{log.hash.substring(0, 7)}</span>
-                        <span style={styles.logDate}>{new Date(log.date).toLocaleDateString()}</span>
+                        <span style={styles.logDate}>{new Date(log.date).toLocaleDateString(document.documentElement.lang)}</span>
                       </div>
                       <div style={styles.logMessage}>{log.message}</div>
-                      <div style={styles.logAuthor}>by {log.author_name}</div>
-                      {!demo && <details><summary>Commit actions</summary>
+                      <div style={styles.logAuthor}>{tr("by")} {log.author_name}</div>
+                      {!demo && <details><summary>{tr("Commit actions")}</summary>
                       <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
                         <button
                           onClick={() => handleRevert(log.hash)}
                           className="btn btn-secondary"
                           style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
-                          title="Create a new commit that reverts this commit's changes"
+                          title={tr("Create a new commit that reverts this commit's changes")}
                         >
-                          Revert
+                          {tr("Revert")}
                         </button>
                         <button
                           onClick={() => handleReset(log.hash, 'soft')}
                           className="btn btn-secondary"
                           style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
-                          title="Keep changes, reset commit index here"
+                          title={tr("Keep changes, reset commit index here")}
                         >
-                          Soft Reset
+                          {tr("Soft Reset")}
                         </button>
                         <button
                           onClick={() => handleReset(log.hash, 'hard')}
                           className="btn btn-secondary"
                           style={{ padding: '2px 8px', fontSize: '11px', height: '22px', color: '#ff4d4d' }}
-                          title="Discard all changes since this commit (Warning: Destructive!)"
+                          title={tr("Discard all changes since this commit (Warning: Destructive!)")}
                         >
-                          Hard Reset
+                          {tr("Hard Reset")}
                         </button>
                       </div>
                       </details>}
@@ -746,7 +747,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                 ))
               ) : (
                 <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
-                  No matching commits.
+                  {tr("No matching commits.")}
                 </div>
               )}
             </div>
@@ -758,11 +759,11 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
           {/* Create Branch Panel */}
           {onCreateBranch && (
             <form onSubmit={handleCreate} className="glass-panel" style={{ padding: '24px' }}>
-              <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', color: 'var(--color-paper)', fontFamily: 'var(--font-geist)', fontWeight: 500 }}>Create New Local Branch</h4>
+              <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', color: 'var(--color-paper)', fontFamily: 'var(--font-geist)', fontWeight: 500 }}>{tr("Create New Local Branch")}</h4>
               <div style={{ display: 'flex', gap: '12px', flexDirection: 'column' }}>
                 <input
                   type="text"
-                  placeholder="Branch name (e.g. feature/my-feat)"
+                  placeholder={tr("Branch name (e.g. feature/my-feat)")}
                   value={newBranchName}
                   onChange={(e) => setNewBranchName(e.target.value)}
                   required
@@ -773,13 +774,13 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                   onChange={(e) => setStartPointBranch(e.target.value)}
                   style={styles.createBranchSelect}
                 >
-                  <option value="">Start from Current Branch</option>
+                  <option value="">{tr("Start from Current Branch")}</option>
                   {branches.map(b => (
-                    <option key={b.name} value={b.name}>Start from: {b.name}</option>
+                    <option key={b.name} value={b.name}>{tr("Start from:")} {b.name}</option>
                   ))}
                 </select>
                 <button type="submit" className="btn btn-primary" disabled={createLoading} style={{ padding: '10px', fontSize: '14px' }}>
-                  {createLoading ? 'Creating...' : 'Create & Checkout'}
+                  {createLoading ? tr('Creating...') : tr('Create & Checkout')}
                 </button>
               </div>
             </form>
@@ -787,7 +788,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
           {/* Pull Requests Viewer Widget */}
           {pullRequests && pullRequests.length > 0 && (
             <div>
-              <h3 style={styles.sectionHeading}>Open Pull Requests ({pullRequests.length})</h3>
+              <h3 style={styles.sectionHeading}>{tr("Open Pull Requests (")}{pullRequests.length})</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {pullRequests.map((pr) => (
                   <div key={pr.number} className="glass-panel" style={styles.prCard}>
@@ -800,7 +801,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                           #{pr.number} {pr.title}
                         </a>
                         <span style={styles.prSubMeta}>
-                          by <strong>{pr.authorName}</strong> • {new Date(pr.createdAt).toLocaleDateString()}
+                          {tr("by")} <strong>{pr.authorName}</strong> • {new Date(pr.createdAt).toLocaleDateString(document.documentElement.lang)}
                         </span>
                       </div>
                     </div>
@@ -816,10 +817,10 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
           )}
         </div>
         <div className="git-stack">
-          <input type="search" aria-label="Search branches" placeholder="Find a branch" value={search} onChange={e=>setSearch(e.target.value)}/>
+          <input type="search" aria-label={tr("Search branches")} placeholder={tr("Find a branch")} value={search} onChange={e=>setSearch(e.target.value)}/>
           {/* Other Branches list & ahead/behind metrics */}
           <div>
-            <h3 style={styles.sectionHeading}>Other Branches</h3>
+            <h3 style={styles.sectionHeading}>{tr("Other Branches")}</h3>
             <div style={styles.branchList}>
               {filteredBranches.length > 0 ? (
                 filteredBranches.map((branch) => {
@@ -839,7 +840,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                               ...styles.syncMetric,
                               color: isAhead ? '#34d399' : 'var(--color-smoke)',
                             }}
-                            title="Commits ahead of main"
+                            title={tr("Commits ahead of main")}
                           >
                             ▲ {branch.ahead}
                           </span>
@@ -848,7 +849,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                               ...styles.syncMetric,
                               color: isBehind ? '#f87171' : 'var(--color-smoke)',
                             }}
-                            title="Commits behind main"
+                            title={tr("Commits behind main")}
                           >
                             ▼ {branch.behind}
                           </span>
@@ -858,7 +859,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                       <div style={styles.branchMeta}>
                         <div style={styles.branchCommitMsg}>"{branch.lastCommitMessage}"</div>
                         <div style={styles.branchAuthor}>
-                          By {branch.lastCommitAuthor} • {branch.lastCommitHash.substring(0, 7)}
+                          {tr("By")} {branch.lastCommitAuthor} • {branch.lastCommitHash.substring(0, 7)}
                         </div>
                       </div>
 
@@ -869,14 +870,14 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                           style={{ flexGrow: 1, height: '32px', fontSize: '13px', padding: 0 }}
                           disabled={checkoutLoading === branch.name}
                         >
-                          {checkoutLoading === branch.name ? 'Checking out...' : 'Checkout'}
+                          {checkoutLoading === branch.name ? tr('Checking out...') : tr('Checkout')}
                         </button>
                         <button
                           onClick={() => onViewDiff(branch.name, activeBranch?.name || 'main')}
                           className="btn btn-secondary"
                           style={{ height: '32px', fontSize: '13px', padding: '0 12px' }}
                         >
-                          Diff
+                          {tr("Diff")}
                         </button>
                         {!demo && onMergeBranch && (
                           <button
@@ -885,7 +886,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                             style={{ height: '32px', fontSize: '13px', padding: '0 12px' }}
                             disabled={checkoutLoading !== null || mergingBranch !== null}
                           >
-                            {mergingBranch === branch.name ? 'Merging...' : 'Merge'}
+                            {mergingBranch === branch.name ? tr('Merging...') : tr('Merge')}
                           </button>
                         )}
                         {!demo && onDeleteBranch && (
@@ -902,23 +903,23 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                   );
                 })
               ) : (
-                <div style={styles.emptyBranches}>No matching branches</div>
+                <div style={styles.emptyBranches}>{tr("No matching branches")}</div>
               )}
             </div>
           </div>
         </div>
       </div>}
       {section==='Stashes & tags' && <>
-        {demo && <p>Read-only in this demo.</p>}
+        {demo && <p>{tr("Read-only in this demo.")}</p>}
         <fieldset disabled={demo} style={{...styles.layoutGrid,border:0,padding:0,minWidth:0}}>
           <div className="git-stack">
           {/* Git Stash Panel */}
           <div className="glass-panel" style={{ padding: '24px' }}>
-            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>Git Stash Manager</h3>
+            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>{tr("Git Stash Manager")}</h3>
             <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
               <input
                 type="text"
-                placeholder="Stash message (optional)..."
+                placeholder={tr("Stash message (optional)...")}
                 value={stashMessage}
                 onChange={(e) => setStashMessage(e.target.value)}
                 style={styles.commitInput}
@@ -928,7 +929,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                 className="btn btn-secondary"
                 style={{ padding: '0 16px', fontSize: '13px', whiteSpace: 'nowrap' }}
               >
-                Stash Work
+                {tr("Stash Work")}
               </button>
             </div>
 
@@ -945,17 +946,17 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                         onClick={() => handlePopStash(s.index)}
                         className="btn btn-secondary"
                         style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
-                        title="Apply stashed changes and remove from stack"
+                        title={tr("Apply stashed changes and remove from stack")}
                       >
-                        Pop
+                        {tr("Pop")}
                       </button>
                       <button
                         onClick={() => handleDropStash(s.index)}
                         className="btn btn-secondary"
                         style={{ padding: '2px 8px', fontSize: '11px', height: '22px', color: '#ff4d4d' }}
-                        title="Delete this stash"
+                        title={tr("Delete this stash")}
                       >
-                        Drop
+                        {tr("Drop")}
                       </button>
                     </div>
                   </div>
@@ -963,14 +964,14 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
               </div>
             ) : (
               <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
-                No stashed workspaces.
+                {tr("No stashed workspaces.")}
               </div>
             )}
           </div>
           {/* Git Submodule Cockpit Panel */}
           <div className="glass-panel" style={{ padding: '24px', marginTop: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ ...styles.sectionHeading, margin: 0 }}>Git Submodules</h3>
+              <h3 style={{ ...styles.sectionHeading, margin: 0 }}>{tr("Git Submodules")}</h3>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button
                   onClick={handleUpdateSubmodules}
@@ -978,7 +979,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                   className="btn btn-secondary"
                   style={{ padding: '4px 10px', fontSize: '12px' }}
                 >
-                  {updatingSubmodules ? 'Initializing...' : 'Init & Update'}
+                  {updatingSubmodules ? tr('Initializing...') : tr('Init & Update')}
                 </button>
                 <button
                   onClick={handleSyncSubmodules}
@@ -986,7 +987,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                   className="btn btn-secondary"
                   style={{ padding: '4px 10px', fontSize: '12px' }}
                 >
-                  {syncingSubmodules ? 'Syncing...' : 'Sync'}
+                  {syncingSubmodules ? tr('Syncing...') : tr('Sync')}
                 </button>
               </div>
             </div>
@@ -1015,7 +1016,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
               </div>
             ) : (
               <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
-                No nested submodules configured in this repository.
+                {tr("No nested submodules configured in this repository.")}
               </div>
             )}
           </div>
@@ -1023,13 +1024,13 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
           <div>
           {/* Git Tags Manager Panel */}
           <div className="glass-panel" style={{ padding: '24px', marginTop: '24px' }}>
-            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>Git Tags & Releases</h3>
+            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>{tr("Git Tags & Releases")}</h3>
 
             <form onSubmit={handleCreateTag} style={{ marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ display: 'flex', gap: '12px' }}>
                 <input
                   type="text"
-                  placeholder="Tag name (e.g. v1.0.0)..."
+                  placeholder={tr("Tag name (e.g. v1.0.0)...")}
                   value={tagName}
                   onChange={(e) => setTagName(e.target.value)}
                   required
@@ -1041,12 +1042,12 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                   disabled={creatingTag || !tagName.trim()}
                   style={{ padding: '0 16px', fontSize: '13px', whiteSpace: 'nowrap' }}
                 >
-                  {creatingTag ? 'Creating...' : 'Create Tag'}
+                  {creatingTag ? tr('Creating...') : tr('Create Tag')}
                 </button>
               </div>
               <input
                 type="text"
-                placeholder="Annotation message..."
+                placeholder={tr("Annotation message...")}
                 value={tagMessage}
                 onChange={(e) => setTagMessage(e.target.value)}
                 required
@@ -1066,16 +1067,16 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                       onClick={() => handlePushTag(t.name)}
                       className="btn btn-secondary"
                       style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
-                      title="Push tag to remote repository"
+                      title={tr("Push tag to remote repository")}
                     >
-                      Push
+                      {tr("Push")}
                     </button>
                   </div>
                 ))}
               </div>
             ) : (
               <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
-                No version tags found.
+                {tr("No version tags found.")}
               </div>
             )}
           </div>
@@ -1087,12 +1088,12 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
       {showCustomResolveModal && (
         <div style={styles.modalOverlay}>
           <div style={styles.modalContent}>
-            <h3 style={styles.modalTitle}>Resolve Conflict: {customResolveFile}</h3>
+            <h3 style={styles.modalTitle}>{tr("Resolve Conflict:")} {customResolveFile}</h3>
             <p style={{ fontSize: '13px', color: 'var(--color-smoke)', marginBottom: '12px' }}>
-              Edit the raw file content to resolve conflict markers.
+              {tr("Edit the raw file content to resolve conflict markers.")}
             </p>
             {loadingCustomResolve ? (
-              <div style={{ color: 'var(--color-smoke)', fontSize: '14px', padding: '20px 0' }}>Loading file content...</div>
+              <div style={{ color: 'var(--color-smoke)', fontSize: '14px', padding: '20px 0' }}>{tr("Loading file content...")}</div>
             ) : (
               <form onSubmit={handleSaveCustomResolve}>
                 <textarea
@@ -1122,10 +1123,10 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                       setCustomResolveContent('');
                     }}
                   >
-                    Cancel
+                    {tr("Cancel")}
                   </button>
                   <button type="submit" className="btn btn-primary">
-                    Mark as Resolved
+                    {tr("Mark as Resolved")}
                   </button>
                 </div>
               </form>

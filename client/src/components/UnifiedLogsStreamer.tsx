@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { useEffect, useState } from 'react';
 import { Pause, Play, Search } from 'lucide-react';
 
@@ -44,14 +45,14 @@ export function UnifiedLogsStreamer({ projectIndex }: { projectIndex: number }) 
 
   return <div className="overview">
     <header className="overview-title">
-      <h1>Unified Logs</h1>
+      <h1>{tr("Unified Logs")}</h1>
       <button className="btn btn-secondary" onClick={() => setPaused(!paused)}>
-        {paused ? <Play size={15} /> : <Pause size={15} />} {paused ? 'Resume' : 'Pause'}
+        {paused ? <Play size={15} /> : <Pause size={15} />} {paused ? tr('Resume') : tr('Pause')}
       </button>
     </header>
     <label className="log-search">
       <Search size={16} />
-      <input type="search" aria-label="Filter logs" placeholder="Search messages or sources"
+      <input type="search" aria-label={tr("Filter logs")} placeholder={tr("Search messages or sources")}
         value={query} onChange={event => setQuery(event.target.value)} />
     </label>
     <div className="log-filters">
@@ -60,12 +61,12 @@ export function UnifiedLogsStreamer({ projectIndex }: { projectIndex: number }) 
           setHidden(prev => prev.includes(source) ? prev.filter(name => name !== source) : [...prev, source])} />
         {source}
       </label>)}
-      <small>{visible.length} / {logs.length} lines</small>
+      <small>{visible.length} / {logs.length} {tr("lines")}</small>
     </div>
-    {failed && <p role="alert">Connection lost. Retrying…</p>}
+    {failed && <p role="alert">{tr("Connection lost. Retrying…")}</p>}
     <div className="log-feed">
       {visible.map((line, index) => <div key={index}><span>{line.scriptName}</span>{line.text}</div>)}
-      {!visible.length && <p>{logs.length ? 'No lines match your filters.' : 'No log output yet.'}</p>}
+      {!visible.length && <p>{logs.length ? tr('No lines match your filters.') : tr('No log output yet.')}</p>}
     </div>
   </div>;
 }
