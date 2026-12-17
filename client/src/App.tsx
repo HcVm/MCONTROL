@@ -56,8 +56,9 @@ function App() {
   const [commitLogs, setCommitLogs] = useState<any[]>([]);
   const [gitLoading, setGitLoading] = useState(false);
   
-  const [migrations, setMigrations] = useState<any[]>([]);
-  const [migrationsLoading, setMigrationsLoading] = useState(false);
+  const [envDirty, setEnvDirty] = useState(false);
+  const canLeave = () => !envDirty || window.confirm('Leave Env Editor with unsaved changes or a pending save?');
+
 
   // Diff Modal states
   const [showDiffModal, setShowDiffModal] = useState(false);
@@ -143,21 +144,6 @@ function App() {
     }
   };
 
-  // 4. Fetch Migrations Data
-  const fetchMigrations = async () => {
-    if (!activeProject) return;
-    setMigrationsLoading(true);
-    try {
-      const res = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/db/migrations`);
-      const data = await res.json();
-      setMigrations(data);
-    } catch (err) {
-      console.error('Failed to fetch migrations:', err);
-    } finally {
-      setMigrationsLoading(false);
-    }
-  };
-
   // Trigger content refreshes when project or tab changes
   useEffect(() => {
     if (activeProject) {
@@ -170,7 +156,7 @@ function App() {
         setGitStatus(null); setGitBranches([]); setGitPulls([]); setCommitLogs([]);
         fetchGit();
       }
-      if (activeTab === 'migrations') fetchMigrations();
+
     }
     return () => {gitProject.current=-1;healthRequest.current?.abort();gitRequest.current?.abort()};
   }, [activeProjectIndex, activeTab, projects]);
@@ -351,38 +337,6 @@ function App() {
     }
   };
 
-  const handleViewMigrationCode = async (migrationId: string) => {
-    try {
-      setDiffFilePath('');
-      setSelectedDiffLines([]);
-      const res = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/db/migrations/${migrationId}/content`);
-      const data = await res.json();
-      setDiffContent(data.content || '/* Empty migration file */');
-      setDiffTitle(`Migration File Preview: ${migrationId}`);
-      setShowDiffModal(true);
-    } catch (err) {
-      alert('Failed to load migration script');
-    }
-  };
-
-  const handleApplyMigration = async (migrationId: string, envName: string) => {
-    try {
-      const res = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/db/migrations/apply`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ migrationId, environment: envName })
-      });
-      if (res.ok) {
-        fetchMigrations();
-      } else {
-        const err = await res.json();
-        alert(`Failed to apply migration: ${err.error}`);
-      }
-    } catch (err) {
-      alert('Network error applying migration');
-    }
-  };
-
   const handleRegisterProject = async (projectData: any) => {
     try {
       const res = await fetch('http://localhost:5000/api/projects', {
@@ -396,25 +350,6 @@ function App() {
       }
     } catch (err) {
       alert('Network error registering project');
-    }
-  };
-
-  const handleCreateMigration = async (description: string, templateType: string) => {
-    try {
-      const res = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/db/migrations/create`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description, templateType })
-      });
-      if (res.ok) {
-        await fetchMigrations();
-      } else {
-        const err = await res.json();
-        throw new Error(err.error);
-      }
-    } catch (err: any) {
-      alert(`Failed to create migration: ${err.message}`);
-      throw err;
     }
   };
 
@@ -546,10 +481,10 @@ function App() {
       <Sidebar
         projects={projects}
         activeProjectIndex={activeProjectIndex}
-        setActiveProjectIndex={setActiveProjectIndex}
+        setActiveProjectIndex={i=>{if (i!==activeProjectIndex && canLeave()) setActiveProjectIndex(i)}}
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        onAddProjectClick={() => setActiveTab('settings')}
+        setActiveTab={tab=>{if(tab!==activeTab && canLeave()) setActiveTab(tab)}}
+        onAddProjectClick={() => {if(canLeave()) setActiveTab('settings')}}
       />
 
       <main className="workspace" key={activeTab + ':' + activeProjectIndex}>
@@ -610,10 +545,7 @@ function App() {
         )}
 
         {activeTab === 'packages' && activeProject && (
-          <DependencyManager
-            projectIndex={activeProjectIndex}
-            project={activeProject}
-          />
+          <DependencyManager projectIndex={activeProjectIndex} />
         )}
 
         {activeTab === 'docker' && (
@@ -629,9 +561,7 @@ function App() {
         )}
 
         {activeTab === 'env' && activeProject && (
-          <EnvEditor
-            projectIndex={activeProjectIndex}
-          />
+          <EnvEditor projectIndex={activeProjectIndex} onDirty={setEnvDirty} />
         )}
 
         {activeTab === 'tasks' && activeProject && (
@@ -640,15 +570,10 @@ function App() {
           />
         )}
 
-        {activeTab === 'migrations' && (
+        {activeTab === 'migrations' && activeProject && (
           <MigrationsMatrix
-            project={activeProject}
-            migrations={migrations}
-            loading={migrationsLoading}
-            onRefresh={fetchMigrations}
-            onApplyMigration={handleApplyMigration}
-            onViewCode={handleViewMigrationCode}
-            onCreateMigration={handleCreateMigration}
+            projectIndex={activeProjectIndex}
+            environments={Object.keys(activeProject.environments)}
           />
         )}
 

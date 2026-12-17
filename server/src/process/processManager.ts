@@ -13,6 +13,15 @@ export class ProcessManager {
   // Key format: `${projectIndex}_${scriptName}`
   private processes: Map<string, { child: ChildProcess; logs: string[] }> = new Map();
 
+  private packageResults = new Map<number, {success:boolean; logs:string[]}>();
+
+  public packageStatus(projectIndex:number) {
+    const active = this.processes.get(projectIndex + '_dependency-install');
+    if (active) return {running:true, logs:active.logs};
+    const last = this.packageResults.get(projectIndex);
+    return last ? {running:false, ...last} : undefined;
+  }
+
   private constructor() {}
 
   public static getInstance(): ProcessManager {
@@ -46,7 +55,16 @@ export class ProcessManager {
       logs: [`[Mission Control] Starting script: ${commandStr}\n`]
     };
 
+    if (scriptName === 'dependency-install') this.packageResults.delete(projectIndex);
     this.processes.set(key, processData);
+
+    const finish = (success:boolean) => {
+      if (this.processes.get(key) !== processData) return;
+      if (scriptName === 'dependency-install') {
+        this.packageResults.set(projectIndex,{success,logs:processData.logs.slice(-100)});
+      }
+      this.processes.delete(key);
+    };
 
     const appendLog = (data: Buffer) => {
       const text = data.toString('utf-8');
@@ -64,12 +82,12 @@ export class ProcessManager {
 
     child.on('close', (code) => {
       processData.logs.push(`\n[Mission Control] Process exited with code ${code}\n`);
-      this.processes.delete(key);
+      finish(code === 0);
     });
 
     child.on('error', (err) => {
       processData.logs.push(`\n[Mission Control] Spawn error: ${err.message}\n`);
-      this.processes.delete(key);
+      finish(false);
     });
   }
 
@@ -97,6 +115,7 @@ export class ProcessManager {
     } catch (err: any) {
       console.error(`Failed to terminate script ${scriptName}:`, err);
     }
+    if (scriptName === 'dependency-install') this.packageResults.set(projectIndex,{success:false,logs:proc.logs.slice(-100)});
     this.processes.delete(key);
   }
 
