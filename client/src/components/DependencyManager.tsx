@@ -353,7 +353,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   grid: {
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
+    gridTemplateColumns: 'var(--tool-columns, minmax(0, 1fr) minmax(0, 1fr))',
     gap: '24px',
   },
   depList: {

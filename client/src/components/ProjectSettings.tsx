@@ -731,7 +731,7 @@ export const ProjectSettings: React.FC<ProjectSettingsProps> = ({
               Expose this Mission Control server to other devices on your local network (LAN) or secure tunnels.
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'var(--tool-columns, minmax(0, 1.2fr) minmax(0, 1fr))', gap: '24px' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'rgba(255,255,255,0.01)', border: '1px solid rgba(229,229,229,0.04)', borderRadius: '8px' }}>
                   <div>
@@ -1010,7 +1010,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   detailsGrid: {
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
+    gridTemplateColumns: 'var(--tool-columns, minmax(0, 1fr) minmax(0, 1fr))',
     gap: '28px',
   },
   detailCard: {

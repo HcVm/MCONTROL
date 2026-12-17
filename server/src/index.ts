@@ -632,13 +632,8 @@ app.get('/api/projects/:id/health', async (req, res) => {
       if (envConfig.apiUrl) {
         const startApi = Date.now();
         try {
-          const fetchPromise = fetch(envConfig.apiUrl, { method: 'HEAD' });
-          const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Timeout')), 2000)
-          );
-          
-          await Promise.race([fetchPromise, timeoutPromise]);
-          apiStatus = 'healthy';
+          const response = await fetch(envConfig.apiUrl, { method: 'HEAD', signal: AbortSignal.timeout(2000) });
+          apiStatus = response.ok ? 'healthy' : 'unreachable';
           apiLatency = Date.now() - startApi;
         } catch (err) {
           apiStatus = 'unreachable';
@@ -1114,6 +1109,10 @@ app.get('/api/projects/:id/scripts/:name/logs', (req, res) => {
   }
 });
 
+// Measure busy time between samples. Windows reports zero for loadavg().
+let previousCpu: { total: number; idle: number } | undefined;
+let lastCpuLoad: number | null = null;
+
 app.get('/api/system/diagnostics', async (req, res) => {
   try {
     const os = await import('os');
@@ -1124,17 +1123,23 @@ app.get('/api/system/diagnostics', async (req, res) => {
 
     const cpus = os.cpus();
     const cpuCount = cpus.length;
-    const loadAvg = os.loadavg();
-    // Use loadavg average load, fallback on a simulated small base load if loadavg is 0 on Windows
-    let cpuLoad = loadAvg[0] ? parseFloat(((loadAvg[0] / cpuCount) * 100).toFixed(1)) : 8.2;
-    if (cpuLoad === 0) cpuLoad = 8.2;
+    const sample = cpus.reduce((result, { times }) => {
+      result.idle += times.idle;
+      result.total += times.user + times.nice + times.sys + times.irq + times.idle;
+      return result;
+    }, { total: 0, idle: 0 });
+    if (previousCpu && sample.total > previousCpu.total) {
+      const idleRatio = (sample.idle - previousCpu.idle) / (sample.total - previousCpu.total);
+      lastCpuLoad = Math.max(0, Math.min(100, Math.round((1 - idleRatio) * 1000) / 10));
+    }
+    previousCpu = sample;
 
     const sysUptime = os.uptime();
     const pm = ProcessManager.getInstance();
     const activeProcesses = pm.getActiveProcesses();
 
     res.json({
-      cpuLoad: cpuLoad > 100 ? 100 : cpuLoad,
+      cpuLoad: lastCpuLoad,
       cpuCount,
       memoryUsage,
       totalMemoryGB: parseFloat((totalMem / (1024 ** 3)).toFixed(1)),

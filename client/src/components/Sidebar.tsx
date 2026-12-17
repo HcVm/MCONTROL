@@ -1,7 +1,12 @@
-import React from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Activity, BookOpen, Box, Cable, Check, ChevronDown, Database, GitBranch, Layers,
+  Menu, Package, Plus, Rocket, RotateCcw, ScrollText, Search, Settings, SlidersHorizontal,
+  Terminal, X, type LucideIcon,
+} from 'lucide-react';
 
 interface SidebarProps {
-  projects: any[];
+  projects: { projectName: string }[];
   activeProjectIndex: number;
   setActiveProjectIndex: (index: number) => void;
   activeTab: string;
@@ -9,275 +14,118 @@ interface SidebarProps {
   onAddProjectClick: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({
-  projects,
-  activeProjectIndex,
-  setActiveProjectIndex,
-  activeTab,
-  setActiveTab,
-  onAddProjectClick,
-}) => {
+const groups: { title: string; items: [string, string, LucideIcon][] }[] = [
+  { title: 'Workspace', items: [
+    ['environments', 'Environments', Activity],
+    ['git', 'Git Pipeline', GitBranch],
+    ['tasks', 'Tasks Console', Terminal],
+    ['unifiedlogs', 'Unified Logs', ScrollText],
+  ] },
+  { title: 'Infrastructure', items: [
+    ['dbexplorer', 'DB Explorer', Database],
+    ['migrations', 'Migrations', Layers],
+    ['env', 'Env Editor', SlidersHorizontal],
+    ['packages', 'Packages', Package],
+    ['docker', 'Docker', Box],
+    ['webhooks', 'Webhooks', Cable],
+  ] },
+  { title: 'Tools', items: [
+    ['initializr', 'Initializr', Rocket],
+    ['blueprint', 'Manual', BookOpen],
+    ['settings', 'Settings', Settings],
+  ] },
+];
+
+export function Sidebar({ projects, activeProjectIndex, setActiveProjectIndex, activeTab, setActiveTab, onAddProjectClick }: SidebarProps) {
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const items = groups.flatMap(group => group.items);
+  const matches = items.filter(([, label]) => label.toLowerCase().includes(filter.trim().toLowerCase()));
+  const active = items.find(([id]) => id === activeTab);
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (event.key === 'Escape' && (open || document.activeElement === search.current)) {
+        setOpen(false);
+        setFilter('');
+        if (open) toggle.current?.focus();
+        else search.current?.blur();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        if (window.matchMedia('(max-width: 820px)').matches) setOpen(true);
+        requestAnimationFrame(() => search.current?.select());
+      }
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [open]);
+
+  function choose(id: string) {
+    setActiveTab(id);
+    setFilter('');
+    setOpen(false);
+    search.current?.blur();
+    if (open) toggle.current?.focus();
+  }
+
   return (
-    <aside style={styles.sidebar}>
-      <div style={styles.header}>
-        <div style={styles.logoContainer}>
-          <div style={styles.logoIcon} />
-          <span style={styles.logoText}>Dimension</span>
+    <aside className="sidebar">
+      <div className="brand-row">
+        <button className="mc-brand" onClick={() => choose('environments')}>
+          <Activity size={22} strokeWidth={2.6} /> MCONTROL
+        </button>
+        <button ref={toggle} className="mobile-toggle" aria-expanded={open} aria-controls="workspace-menu"
+          onClick={() => setOpen(!open)}>
+          {active?.[1]} {open ? <X size={18} /> : <Menu size={18} />}
+        </button>
+      </div>
+      <div id="workspace-menu" className={open ? 'workspace-menu open' : 'workspace-menu'}>
+        <div className="project-switch">
+          <label>
+            <Box size={17} />
+            <select aria-label="Active project" value={activeProjectIndex} disabled={!projects.length}
+              onChange={e => setActiveProjectIndex(Number(e.target.value))}>
+              {!projects.length && <option>No project</option>}
+              {projects.map((project, index) => <option key={index} value={index}>{project.projectName}</option>)}
+            </select>
+            <ChevronDown size={14} />
+          </label>
+          <button title="Add project" aria-label="Add project" onClick={() => {
+            setOpen(false);
+            onAddProjectClick();
+          }}><Plus size={17} /></button>
         </div>
-        <div style={{ ...styles.badge, cursor: 'pointer' }} onClick={() => setActiveTab('blueprint')} title="Specs Manual">MControl</div>
-      </div>
-
-      <div style={styles.section}>
-        <h3 style={styles.sectionTitle}>ACTIVE TARGET</h3>
-        {projects.length > 0 ? (
-          <select
-            value={activeProjectIndex}
-            onChange={(e) => setActiveProjectIndex(Number(e.target.value))}
-            style={styles.select}
-          >
-            {projects.map((p, index) => (
-              <option key={index} value={index}>
-                {p.projectName}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <div style={styles.noProjects}>No targets configured</div>
-        )}
-      </div>
-
-      <nav style={styles.nav}>
-        <button
-          onClick={() => setActiveTab('environments')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'environments' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}>⚡</span> Environments
-        </button>
-        
-        <button
-          onClick={() => setActiveTab('git')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'git' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}></span> Git Pipeline
-        </button>
-
-        <button
-          onClick={() => setActiveTab('migrations')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'migrations' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}></span> Migrations
-        </button>
-
-        <button
-          onClick={() => setActiveTab('dbexplorer')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'dbexplorer' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}>📊</span> DB Explorer
-        </button>
-
-        <button
-          onClick={() => setActiveTab('env')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'env' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}>📝</span> Env Editor
-        </button>
-
-        <button
-          onClick={() => setActiveTab('tasks')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'tasks' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}>💻</span> Tasks Console
-        </button>
-
-        <button
-          onClick={() => setActiveTab('packages')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'packages' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}>📦</span> Packages
-        </button>
-
-        <button
-          onClick={() => setActiveTab('docker')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'docker' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}>🐳</span> Docker
-        </button>
-
-        <button
-          onClick={() => setActiveTab('webhooks')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'webhooks' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}>🔗</span> Webhooks
-        </button>
-
-        <button
-          onClick={() => setActiveTab('unifiedlogs')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'unifiedlogs' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}>📋</span> Unified Logs
-        </button>
-
-        <button
-          onClick={() => setActiveTab('settings')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'settings' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}>⚙</span> Settings
-        </button>
-
-        <button
-          onClick={() => setActiveTab('initializr')}
-          style={{
-            ...styles.navItem,
-            ...(activeTab === 'initializr' ? styles.navItemActive : {}),
-          }}
-        >
-          <span style={styles.navIcon}>🚀</span> Initializr
-        </button>
-      </nav>
-
-      <div style={styles.footer}>
-        <button onClick={onAddProjectClick} className="btn btn-secondary" style={{ width: '100%' }}>
-          + Add New Target
-        </button>
+        <label className="nav-search">
+          <Search size={15} />
+          <input ref={search} type="search" placeholder="Find a tool" aria-label="Find a tool" value={filter}
+            onChange={e => setFilter(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter' && matches.length) choose(matches[0][0]); }} />
+          {!filter && <kbd>Ctrl K</kbd>}
+        </label>
+        <nav aria-label="Workspace tools">
+          {groups.map(group => {
+            const visible = group.items.filter(item => matches.includes(item));
+            if (!visible.length) return null;
+            return <div key={group.title} className="tool-group">
+              <h3>{group.title}</h3>
+              {visible.map(([id, label, Icon]) => (
+                <button key={id} aria-current={activeTab === id ? 'page' : undefined} onClick={() => choose(id)}>
+                  <Icon size={17} />{label}
+                  {activeTab === id && <Check size={14} className="nav-check" />}
+                </button>
+              ))}
+            </div>;
+          })}
+          {!matches.length && <p role="status">No matching tools</p>}
+        </nav>
+        {import.meta.env.VITE_DEMO === '1' &&
+          <button className="reset-demo" onClick={() => window.location.reload()}>
+            <RotateCcw size={15} /> Reiniciar demo
+          </button>}
       </div>
     </aside>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  sidebar: {
-    background: 'rgba(29, 29, 29, 0.75)',
-    borderRight: '1px solid rgba(229, 229, 229, 0.08)',
-    display: 'flex',
-    flexDirection: 'column',
-    height: '100vh',
-    padding: '24px',
-    position: 'sticky',
-    top: 0,
-    fontFamily: 'var(--font-dm-sans)',
-  },
-  header: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: '32px',
-  },
-  logoContainer: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-  },
-  logoIcon: {
-    width: '16px',
-    height: '16px',
-    borderRadius: '50%',
-    background: 'var(--color-paper)',
-  },
-  logoText: {
-    fontWeight: 500,
-    fontSize: '1.2rem',
-    color: 'var(--color-paper)',
-  },
-  badge: {
-    fontSize: '0.65rem',
-    background: 'rgba(255,255,255,0.06)',
-    padding: '4px 10px',
-    borderRadius: '9999px', // pill shaped badge
-    border: '1px solid rgba(229, 229, 229, 0.1)',
-    color: 'var(--color-mist)',
-    fontWeight: 500,
-    textTransform: 'uppercase',
-  },
-  section: {
-    marginBottom: '28px',
-  },
-  sectionTitle: {
-    fontSize: '14px',
-    color: 'var(--color-smoke)',
-    fontWeight: 500,
-    letterSpacing: '0.35px',
-    marginBottom: '8px',
-  },
-  select: {
-    width: '100%',
-    background: 'var(--color-void)',
-    border: '1px solid rgba(229, 229, 229, 0.08)',
-    borderRadius: 'var(--radius-inputs)', // 10px inputs radius
-    color: 'var(--color-bone)',
-    padding: '10px 12px',
-    fontSize: '15px',
-    outline: 'none',
-    cursor: 'pointer',
-    fontFamily: 'var(--font-dm-sans)',
-  },
-  noProjects: {
-    fontSize: '14px',
-    color: '#f87171',
-  },
-  nav: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-    flexGrow: 1,
-  },
-  navItem: {
-    background: 'transparent',
-    border: '1px solid transparent',
-    color: 'var(--color-mist)',
-    padding: '10px 20px',
-    borderRadius: 'var(--radius-pill)', // pill shape default for interactive
-    textAlign: 'left',
-    fontSize: '15px',
-    fontWeight: 500,
-    cursor: 'pointer',
-    transition: 'var(--transition-smooth)',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    fontFamily: 'var(--font-dm-sans)',
-  },
-  navItemActive: {
-    background: 'rgba(255, 255, 255, 0.05)',
-    color: 'var(--color-paper)',
-    border: '1px solid rgba(229, 229, 229, 0.1)',
-  },
-  navIcon: {
-    fontSize: '1.1rem',
-  },
-  footer: {
-    marginTop: 'auto',
-  },
-};
+}

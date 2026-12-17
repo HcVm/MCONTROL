@@ -474,7 +474,7 @@ export const EnvEditor: React.FC<EnvEditorProps> = ({ projectIndex }) => {
               </div>
 
               {/* Grid: Parity and Security list */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '24px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'var(--tool-columns, minmax(0, 1.2fr) minmax(0, 1fr))', gap: '24px' }}>
                 <div className="glass-panel" style={{ padding: '24px' }}>
                   <h3 style={styles.sectionTitle}>Cross-Environment Parity (Key Check)</h3>
                   <p style={{ fontSize: '13px', color: 'var(--color-smoke)', marginTop: 0, marginBottom: '16px' }}>
@@ -587,9 +587,9 @@ const styles: Record<string, React.CSSProperties> = {
   },
   layout: {
     display: 'grid',
-    gridTemplateColumns: '260px 1fr',
+    gridTemplateColumns: 'var(--tool-columns, 260px minmax(0, 1fr))',
     gap: '24px',
-    height: 'calc(100vh - 180px)',
+    height: 'var(--tool-height, calc(100vh - 180px))',
   },
   profileSelector: {
     padding: '20px',
