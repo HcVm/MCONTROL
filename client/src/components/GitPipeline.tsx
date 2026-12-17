@@ -1,3 +1,4 @@
+import { GitBranch } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 
 interface RemoteBranchMetadata {
@@ -75,7 +76,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
   const [newBranchName, setNewBranchName] = useState('');
   const [startPointBranch, setStartPointBranch] = useState('');
   const [createLoading, setCreateLoading] = useState(false);
-  
+
   // Staging / Commit states
   const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
   const [commitMessage, setCommitMessage] = useState('');
@@ -502,29 +503,27 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
 
   const allStatusFiles = gitStatus ? [...(gitStatus.modifiedFiles || []), ...(gitStatus.createdFiles || [])] : [];
 
-  return (
-    <div style={styles.container}>
-      <div style={styles.header}>
-        <div>
-          <h2 style={styles.title}>Git Workspace</h2>
-          <p style={styles.subtitle}>Manage local branches, commit edits, and synchronize remote logs</p>
-        </div>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          {onPullBranch && (
-            <button onClick={handlePullClick} className="btn btn-secondary" disabled={pulling || loading}>
-              {pulling ? 'Pulling...' : '📥 Pull Remote'}
-            </button>
-          )}
-          <button onClick={onRefresh} className="btn btn-primary" disabled={loading}>
-            {loading ? 'Refreshing...' : '🔄 Refresh Status'}
-          </button>
-        </div>
-      </div>
+  const [section,setSection] = useState('Changes');
+  const [search,setSearch] = useState('');
+  const demo = import.meta.env.VITE_DEMO === '1';
+  const matches = (text:string)=>text.toLowerCase().includes(search.trim().toLowerCase());
+  const commits = commitLogs.filter(log=>matches([log.hash,log.message,log.author_name].join(' ')));
+  const filteredBranches = otherBranches.filter(branch=>matches(branch.name));
 
-      <div style={styles.layoutGrid}>
-        {/* Left Column: Branch management & commits */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          
+  return (
+    <div className="overview tools git-tool">
+      <header className="overview-title">
+        <div><div className="project-line">{activeBranch?.name || 'Repository'} · {allStatusFiles.length} changed</div><h1>Git Pipeline</h1></div>
+        <div className="tool-actions">
+          {onPullBranch && !demo && <button onClick={handlePullClick} className="btn btn-secondary" disabled={pulling || loading}>{pulling?'Pulling…':'Pull remote'}</button>}
+          <button className="btn btn-secondary" disabled={loading} onClick={()=>{onRefresh();fetchStashes();fetchTags();fetchSubmodules()}}>{loading?'Refreshing…':'Refresh'}</button>
+        </div>
+      </header>
+      <nav className="tool-tabs" aria-label="Git views">
+        {['Changes','Branches','Stashes & tags'].map(tab=><button key={tab} aria-pressed={section===tab} onClick={()=>{setSearch('');setSection(tab)}}>{tab}</button>)}
+      </nav>
+      {section==='Changes' && <div style={styles.layoutGrid}>
+        <div className="git-stack">
           {/* Active Checkout Branch Panel */}
           {activeBranch && (
             <div className="glass-panel" style={styles.activeBranchCard}>
@@ -533,13 +532,13 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                   <span className="badge badge-info">
                     <span className="badge-dot" /> Active Branch
                   </span>
-                  {onPushBranch && (
+                  {!demo && onPushBranch && (
                     <button
                       onClick={() => onPushBranch(activeBranch.name)}
                       className="btn btn-secondary"
                       style={{ height: '24px', padding: '0 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
-                      🚀 Push to Remote
+                      Push to Remote
                     </button>
                   )}
                   {activeBranch.remoteMeta?.prNumber && activeBranch.remoteMeta?.prUrl && (
@@ -550,15 +549,15 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                       className="badge badge-info"
                       style={{ textDecoration: 'none' }}
                     >
-                      PR #{activeBranch.remoteMeta.prNumber} ↗
+                      PR #{activeBranch.remoteMeta.prNumber}
                     </a>
                   )}
                   {renderCIIndicator(activeBranch.remoteMeta?.ciStatus)}
                 </div>
                 <span style={styles.activeHash}>{activeBranch.lastCommitHash.substring(0, 7)}</span>
               </div>
-              <h3 style={styles.activeBranchName}> {activeBranch.name}</h3>
-              
+              <h3 style={styles.activeBranchName}><GitBranch size={17}/> {activeBranch.name}</h3>
+
               <div style={styles.commitDetails}>
                 <div style={styles.commitMsg}>"{activeBranch.lastCommitMessage}"</div>
                 <div style={styles.commitMeta}>
@@ -571,7 +570,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
           {/* Conflict Resolver HUD */}
           {gitStatus && gitStatus.conflictedFiles && gitStatus.conflictedFiles.length > 0 && (
             <div className="glass-panel" style={{ padding: '24px', border: '1px solid rgba(239, 68, 68, 0.2)', background: 'rgba(239, 68, 68, 0.02)', marginBottom: '24px' }}>
-              <h3 style={{ ...styles.sectionHeading, marginTop: 0, color: '#f87171' }}>⚠️ Merge Conflicts Detected</h3>
+              <h3 style={{ ...styles.sectionHeading, marginTop: 0, color: '#f87171' }}>Merge Conflicts Detected</h3>
               <p style={{ fontSize: '13px', color: 'var(--color-smoke)', marginBottom: '16px' }}>
                 Resolve conflicts in these files before you can commit changes:
               </p>
@@ -642,7 +641,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                           onChange={() => handleFileToggle(f)}
                           style={{ marginRight: '10px' }}
                         />
-                        <span style={{ color: '#fb923c', marginRight: '6px' }}>📝</span>
+                        <span style={{ color: '#fb923c', marginRight: '6px' }}>M</span>
                         <span style={{ fontSize: '13px', color: 'var(--color-bone)', wordBreak: 'break-all' }}>{f}</span>
                       </label>
                       {onViewFileDiff && (
@@ -652,7 +651,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                           style={styles.fileDiffBtn}
                           title="View changes in this file"
                         >
-                          👁️ Diff
+                          Diff
                         </button>
                       )}
                     </div>
@@ -666,7 +665,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                           onChange={() => handleFileToggle(f)}
                           style={{ marginRight: '10px' }}
                         />
-                        <span style={{ color: '#4ade80', marginRight: '6px' }}>🆕</span>
+                        <span style={{ color: '#4ade80', marginRight: '6px' }}>A</span>
                         <span style={{ fontSize: '13px', color: 'var(--color-bone)', wordBreak: 'break-all' }}>{f}</span>
                       </label>
                     </div>
@@ -683,7 +682,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                     style={styles.commitInput}
                   />
                 </div>
-                
+
                 <button
                   type="submit"
                   className="btn btn-primary"
@@ -695,174 +694,67 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
               </form>
             </div>
           )}
-          {/* Git Stash Panel */}
+          {gitStatus?.isClean && <p>Working tree clean</p>}
+        </div>
+        <div className="git-stack">
+          {/* Commit Logs Timeline */}
           <div className="glass-panel" style={{ padding: '24px' }}>
-            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>Git Stash Manager</h3>
-            <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
-              <input
-                type="text"
-                placeholder="Stash message (optional)..."
-                value={stashMessage}
-                onChange={(e) => setStashMessage(e.target.value)}
-                style={styles.commitInput}
-              />
-              <button
-                onClick={handlePushStash}
-                className="btn btn-secondary"
-                style={{ padding: '0 16px', fontSize: '13px', whiteSpace: 'nowrap' }}
-              >
-                💾 Stash Work
-              </button>
+            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>Recent commits</h3>
+            <input type="search" aria-label="Search commits" placeholder="Message, author or hash" value={search} onChange={e=>setSearch(e.target.value)}/>
+            <div style={styles.logTimeline}>
+              {commits.length > 0 ? (
+                commits.map((log) => (
+                  <div key={log.hash} style={styles.logItem}>
+                    <div style={styles.logDot} />
+                    <div style={styles.logContent}>
+                      <div style={styles.logHeaderRow}>
+                        <span style={styles.logHash}>{log.hash.substring(0, 7)}</span>
+                        <span style={styles.logDate}>{new Date(log.date).toLocaleDateString()}</span>
+                      </div>
+                      <div style={styles.logMessage}>{log.message}</div>
+                      <div style={styles.logAuthor}>by {log.author_name}</div>
+                      {!demo && <details><summary>Commit actions</summary>
+                      <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
+                        <button
+                          onClick={() => handleRevert(log.hash)}
+                          className="btn btn-secondary"
+                          style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
+                          title="Create a new commit that reverts this commit's changes"
+                        >
+                          Revert
+                        </button>
+                        <button
+                          onClick={() => handleReset(log.hash, 'soft')}
+                          className="btn btn-secondary"
+                          style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
+                          title="Keep changes, reset commit index here"
+                        >
+                          Soft Reset
+                        </button>
+                        <button
+                          onClick={() => handleReset(log.hash, 'hard')}
+                          className="btn btn-secondary"
+                          style={{ padding: '2px 8px', fontSize: '11px', height: '22px', color: '#ff4d4d' }}
+                          title="Discard all changes since this commit (Warning: Destructive!)"
+                        >
+                          Hard Reset
+                        </button>
+                      </div>
+                      </details>}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
+                  No matching commits.
+                </div>
+              )}
             </div>
-
-            {stashes.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {stashes.map((s) => (
-                  <div key={s.index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: 'rgba(255,255,255,0.01)', border: '1px solid rgba(229,229,229,0.03)', borderRadius: '8px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <span style={{ fontSize: '13px', color: 'var(--color-bone)', fontWeight: 500 }}>stash@&#123;{s.index}&#125;</span>
-                      <span style={{ fontSize: '12px', color: 'var(--color-smoke)' }}>{s.description}</span>
-                    </div>
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      <button
-                        onClick={() => handlePopStash(s.index)}
-                        className="btn btn-secondary"
-                        style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
-                        title="Apply stashed changes and remove from stack"
-                      >
-                        Pop
-                      </button>
-                      <button
-                        onClick={() => handleDropStash(s.index)}
-                        className="btn btn-secondary"
-                        style={{ padding: '2px 8px', fontSize: '11px', height: '22px', color: '#ff4d4d' }}
-                        title="Delete this stash"
-                      >
-                        Drop
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
-                No stashed workspaces.
-              </div>
-            )}
           </div>
-
-          {/* Git Tags Manager Panel */}
-          <div className="glass-panel" style={{ padding: '24px', marginTop: '24px' }}>
-            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>Git Tags & Releases</h3>
-            
-            <form onSubmit={handleCreateTag} style={{ marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ display: 'flex', gap: '12px' }}>
-                <input
-                  type="text"
-                  placeholder="Tag name (e.g. v1.0.0)..."
-                  value={tagName}
-                  onChange={(e) => setTagName(e.target.value)}
-                  required
-                  style={styles.commitInput}
-                />
-                <button
-                  type="submit"
-                  className="btn btn-secondary"
-                  disabled={creatingTag || !tagName.trim()}
-                  style={{ padding: '0 16px', fontSize: '13px', whiteSpace: 'nowrap' }}
-                >
-                  {creatingTag ? 'Creating...' : '🏷️ Create Tag'}
-                </button>
-              </div>
-              <input
-                type="text"
-                placeholder="Annotation message..."
-                value={tagMessage}
-                onChange={(e) => setTagMessage(e.target.value)}
-                required
-                style={styles.commitInput}
-              />
-            </form>
-
-            {tags.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '200px', overflowY: 'auto' }}>
-                {tags.map((t) => (
-                  <div key={t.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: 'rgba(255,255,255,0.01)', border: '1px solid rgba(229,229,229,0.03)', borderRadius: '8px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <span style={{ fontSize: '13px', color: 'var(--color-bone)', fontWeight: 600 }}>{t.name}</span>
-                      <span style={{ fontSize: '12px', color: 'var(--color-smoke)' }}>{t.message}</span>
-                    </div>
-                    <button
-                      onClick={() => handlePushTag(t.name)}
-                      className="btn btn-secondary"
-                      style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
-                      title="Push tag to remote repository"
-                    >
-                      🚀 Push
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
-                No version tags found.
-              </div>
-            )}
-          </div>
-
-          {/* Git Submodule Cockpit Panel */}
-          <div className="glass-panel" style={{ padding: '24px', marginTop: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ ...styles.sectionHeading, margin: 0 }}>Git Submodules</h3>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  onClick={handleUpdateSubmodules}
-                  disabled={updatingSubmodules}
-                  className="btn btn-secondary"
-                  style={{ padding: '4px 10px', fontSize: '12px' }}
-                >
-                  {updatingSubmodules ? 'Initializing...' : '🔄 Init & Update'}
-                </button>
-                <button
-                  onClick={handleSyncSubmodules}
-                  disabled={syncingSubmodules}
-                  className="btn btn-secondary"
-                  style={{ padding: '4px 10px', fontSize: '12px' }}
-                >
-                  {syncingSubmodules ? 'Syncing...' : '🔗 Sync'}
-                </button>
-              </div>
-            </div>
-
-            {submodules.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '200px', overflowY: 'auto' }}>
-                {submodules.map((sub) => (
-                  <div key={sub.path} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: 'rgba(255,255,255,0.01)', border: '1px solid rgba(229,229,229,0.03)', borderRadius: '8px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <span style={{ fontSize: '13px', color: 'var(--color-bone)', fontWeight: 600 }}>{sub.path}</span>
-                      <span style={{ fontSize: '11px', color: 'var(--color-smoke)', fontFamily: 'var(--font-geist)' }}>{sub.commitHash.substring(0, 8)}</span>
-                    </div>
-                    <span style={{
-                      fontSize: '11px',
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                      textTransform: 'uppercase',
-                      fontWeight: 600,
-                      background: sub.status === 'active' ? 'rgba(34, 197, 94, 0.1)' : 'rgba(234, 179, 8, 0.1)',
-                      color: sub.status === 'active' ? '#22c55e' : '#eab308'
-                    }}>
-                      {sub.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
-                No nested submodules configured in this repository.
-              </div>
-            )}
-          </div>
-
+        </div>
+      </div>}
+      {section==='Branches' && <div style={styles.layoutGrid}>
+        <div className="git-stack">
           {/* Create Branch Panel */}
           {onCreateBranch && (
             <form onSubmit={handleCreate} className="glass-panel" style={{ padding: '24px' }}>
@@ -892,13 +784,45 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
               </div>
             </form>
           )}
-
+          {/* Pull Requests Viewer Widget */}
+          {pullRequests && pullRequests.length > 0 && (
+            <div>
+              <h3 style={styles.sectionHeading}>Open Pull Requests ({pullRequests.length})</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {pullRequests.map((pr) => (
+                  <div key={pr.number} className="glass-panel" style={styles.prCard}>
+                    <div style={styles.prHeader}>
+                      {pr.authorAvatar && (
+                        <img src={pr.authorAvatar} alt={pr.authorName} style={styles.avatar} />
+                      )}
+                      <div style={styles.prTitleBlock}>
+                        <a href={pr.url} target="_blank" rel="noreferrer" style={styles.prLinkTitle}>
+                          #{pr.number} {pr.title}
+                        </a>
+                        <span style={styles.prSubMeta}>
+                          by <strong>{pr.authorName}</strong> • {new Date(pr.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div style={styles.prFlowBlock}>
+                      <span style={styles.branchPill}>{pr.sourceBranch}</span>
+                      <span style={{ color: 'var(--color-smoke)', fontSize: '13px' }}>→</span>
+                      <span style={styles.branchPill}>{pr.targetBranch}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="git-stack">
+          <input type="search" aria-label="Search branches" placeholder="Find a branch" value={search} onChange={e=>setSearch(e.target.value)}/>
           {/* Other Branches list & ahead/behind metrics */}
           <div>
             <h3 style={styles.sectionHeading}>Other Branches</h3>
             <div style={styles.branchList}>
-              {otherBranches.length > 0 ? (
-                otherBranches.map((branch) => {
+              {filteredBranches.length > 0 ? (
+                filteredBranches.map((branch) => {
                   const isAhead = branch.ahead > 0;
                   const isBehind = branch.behind > 0;
 
@@ -906,7 +830,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                     <div key={branch.name} className="glass-panel" style={styles.branchCard}>
                       <div style={styles.branchHeader}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={styles.branchIcon}></span>
+                          <span style={styles.branchIcon}><GitBranch size={17}/></span>
                           <span style={styles.branchName}>{branch.name}</span>
                         </div>
                         <div style={styles.syncMetrics}>
@@ -954,7 +878,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                         >
                           Diff
                         </button>
-                        {onMergeBranch && (
+                        {!demo && onMergeBranch && (
                           <button
                             onClick={() => handleMerge(branch.name)}
                             className="btn btn-secondary"
@@ -964,7 +888,7 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                             {mergingBranch === branch.name ? 'Merging...' : 'Merge'}
                           </button>
                         )}
-                        {onDeleteBranch && (
+                        {!demo && onDeleteBranch && (
                           <button
                             onClick={() => onDeleteBranch(branch.name)}
                             className="btn btn-secondary"
@@ -978,99 +902,187 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
                   );
                 })
               ) : (
-                <div style={styles.emptyBranches}>No other local branches found</div>
+                <div style={styles.emptyBranches}>No matching branches</div>
               )}
             </div>
           </div>
         </div>
-
-        {/* Right Column: PRs & Recent Commits Log */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {/* Commit Logs Timeline */}
+      </div>}
+      {section==='Stashes & tags' && <>
+        {demo && <p>Read-only in this demo.</p>}
+        <fieldset disabled={demo} style={{...styles.layoutGrid,border:0,padding:0,minWidth:0}}>
+          <div className="git-stack">
+          {/* Git Stash Panel */}
           <div className="glass-panel" style={{ padding: '24px' }}>
-            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>Commit Log (Recent)</h3>
-            <div style={styles.logTimeline}>
-              {commitLogs && commitLogs.length > 0 ? (
-                commitLogs.map((log) => (
-                  <div key={log.hash} style={styles.logItem}>
-                    <div style={styles.logDot} />
-                    <div style={styles.logContent}>
-                      <div style={styles.logHeaderRow}>
-                        <span style={styles.logHash}>{log.hash.substring(0, 7)}</span>
-                        <span style={styles.logDate}>{new Date(log.date).toLocaleDateString()}</span>
-                      </div>
-                      <div style={styles.logMessage}>{log.message}</div>
-                      <div style={styles.logAuthor}>by {log.author_name}</div>
-                      <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
-                        <button
-                          onClick={() => handleRevert(log.hash)}
-                          className="btn btn-secondary"
-                          style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
-                          title="Create a new commit that reverts this commit's changes"
-                        >
-                          ↩️ Revert
-                        </button>
-                        <button
-                          onClick={() => handleReset(log.hash, 'soft')}
-                          className="btn btn-secondary"
-                          style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
-                          title="Keep changes, reset commit index here"
-                        >
-                          Soft Reset
-                        </button>
-                        <button
-                          onClick={() => handleReset(log.hash, 'hard')}
-                          className="btn btn-secondary"
-                          style={{ padding: '2px 8px', fontSize: '11px', height: '22px', color: '#ff4d4d' }}
-                          title="Discard all changes since this commit (Warning: Destructive!)"
-                        >
-                          Hard Reset
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
-                  No commits found in log.
-                </div>
-              )}
+            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>Git Stash Manager</h3>
+            <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
+              <input
+                type="text"
+                placeholder="Stash message (optional)..."
+                value={stashMessage}
+                onChange={(e) => setStashMessage(e.target.value)}
+                style={styles.commitInput}
+              />
+              <button
+                onClick={handlePushStash}
+                className="btn btn-secondary"
+                style={{ padding: '0 16px', fontSize: '13px', whiteSpace: 'nowrap' }}
+              >
+                Stash Work
+              </button>
             </div>
-          </div>
 
-          {/* Pull Requests Viewer Widget */}
-          {pullRequests && pullRequests.length > 0 && (
-            <div>
-              <h3 style={styles.sectionHeading}>Open Pull Requests ({pullRequests.length})</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {pullRequests.map((pr) => (
-                  <div key={pr.number} className="glass-panel" style={styles.prCard}>
-                    <div style={styles.prHeader}>
-                      {pr.authorAvatar && (
-                        <img src={pr.authorAvatar} alt={pr.authorName} style={styles.avatar} />
-                      )}
-                      <div style={styles.prTitleBlock}>
-                        <a href={pr.url} target="_blank" rel="noreferrer" style={styles.prLinkTitle}>
-                          #{pr.number} {pr.title}
-                        </a>
-                        <span style={styles.prSubMeta}>
-                          by <strong>{pr.authorName}</strong> • {new Date(pr.createdAt).toLocaleDateString()}
-                        </span>
-                      </div>
+            {stashes.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {stashes.map((s) => (
+                  <div key={s.index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: 'rgba(255,255,255,0.01)', border: '1px solid rgba(229,229,229,0.03)', borderRadius: '8px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '13px', color: 'var(--color-bone)', fontWeight: 500 }}>stash@&#123;{s.index}&#125;</span>
+                      <span style={{ fontSize: '12px', color: 'var(--color-smoke)' }}>{s.description}</span>
                     </div>
-                    <div style={styles.prFlowBlock}>
-                      <span style={styles.branchPill}>{pr.sourceBranch}</span>
-                      <span style={{ color: 'var(--color-smoke)', fontSize: '13px' }}>→</span>
-                      <span style={styles.branchPill}>{pr.targetBranch}</span>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        onClick={() => handlePopStash(s.index)}
+                        className="btn btn-secondary"
+                        style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
+                        title="Apply stashed changes and remove from stack"
+                      >
+                        Pop
+                      </button>
+                      <button
+                        onClick={() => handleDropStash(s.index)}
+                        className="btn btn-secondary"
+                        style={{ padding: '2px 8px', fontSize: '11px', height: '22px', color: '#ff4d4d' }}
+                        title="Delete this stash"
+                      >
+                        Drop
+                      </button>
                     </div>
                   </div>
                 ))}
               </div>
+            ) : (
+              <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
+                No stashed workspaces.
+              </div>
+            )}
+          </div>
+          {/* Git Submodule Cockpit Panel */}
+          <div className="glass-panel" style={{ padding: '24px', marginTop: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ ...styles.sectionHeading, margin: 0 }}>Git Submodules</h3>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  onClick={handleUpdateSubmodules}
+                  disabled={updatingSubmodules}
+                  className="btn btn-secondary"
+                  style={{ padding: '4px 10px', fontSize: '12px' }}
+                >
+                  {updatingSubmodules ? 'Initializing...' : 'Init & Update'}
+                </button>
+                <button
+                  onClick={handleSyncSubmodules}
+                  disabled={syncingSubmodules}
+                  className="btn btn-secondary"
+                  style={{ padding: '4px 10px', fontSize: '12px' }}
+                >
+                  {syncingSubmodules ? 'Syncing...' : 'Sync'}
+                </button>
+              </div>
             </div>
-          )}
-        </div>
-      </div>
 
+            {submodules.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '200px', overflowY: 'auto' }}>
+                {submodules.map((sub) => (
+                  <div key={sub.path} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: 'rgba(255,255,255,0.01)', border: '1px solid rgba(229,229,229,0.03)', borderRadius: '8px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '13px', color: 'var(--color-bone)', fontWeight: 600 }}>{sub.path}</span>
+                      <span style={{ fontSize: '11px', color: 'var(--color-smoke)', fontFamily: 'var(--font-geist)' }}>{sub.commitHash.substring(0, 8)}</span>
+                    </div>
+                    <span style={{
+                      fontSize: '11px',
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      textTransform: 'uppercase',
+                      fontWeight: 600,
+                      background: sub.status === 'active' ? 'rgba(34, 197, 94, 0.1)' : 'rgba(234, 179, 8, 0.1)',
+                      color: sub.status === 'active' ? '#22c55e' : '#eab308'
+                    }}>
+                      {sub.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
+                No nested submodules configured in this repository.
+              </div>
+            )}
+          </div>
+          </div>
+          <div>
+          {/* Git Tags Manager Panel */}
+          <div className="glass-panel" style={{ padding: '24px', marginTop: '24px' }}>
+            <h3 style={{ ...styles.sectionHeading, marginTop: 0 }}>Git Tags & Releases</h3>
+
+            <form onSubmit={handleCreateTag} style={{ marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <input
+                  type="text"
+                  placeholder="Tag name (e.g. v1.0.0)..."
+                  value={tagName}
+                  onChange={(e) => setTagName(e.target.value)}
+                  required
+                  style={styles.commitInput}
+                />
+                <button
+                  type="submit"
+                  className="btn btn-secondary"
+                  disabled={creatingTag || !tagName.trim()}
+                  style={{ padding: '0 16px', fontSize: '13px', whiteSpace: 'nowrap' }}
+                >
+                  {creatingTag ? 'Creating...' : 'Create Tag'}
+                </button>
+              </div>
+              <input
+                type="text"
+                placeholder="Annotation message..."
+                value={tagMessage}
+                onChange={(e) => setTagMessage(e.target.value)}
+                required
+                style={styles.commitInput}
+              />
+            </form>
+
+            {tags.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '200px', overflowY: 'auto' }}>
+                {tags.map((t) => (
+                  <div key={t.name} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', background: 'rgba(255,255,255,0.01)', border: '1px solid rgba(229,229,229,0.03)', borderRadius: '8px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '13px', color: 'var(--color-bone)', fontWeight: 600 }}>{t.name}</span>
+                      <span style={{ fontSize: '12px', color: 'var(--color-smoke)' }}>{t.message}</span>
+                    </div>
+                    <button
+                      onClick={() => handlePushTag(t.name)}
+                      className="btn btn-secondary"
+                      style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
+                      title="Push tag to remote repository"
+                    >
+                      Push
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ color: 'var(--color-smoke)', fontSize: '13px', fontStyle: 'italic' }}>
+                No version tags found.
+              </div>
+            )}
+          </div>
+
+          </div>
+        </fieldset>
+      </>}
       {/* Custom Resolve Conflict Modal */}
       {showCustomResolveModal && (
         <div style={styles.modalOverlay}>
@@ -1126,27 +1138,6 @@ export const GitPipeline: React.FC<GitPipelineProps> = ({
 };
 
 const styles: Record<string, React.CSSProperties> = {
-  container: {
-    padding: '24px',
-    fontFamily: 'var(--font-dm-sans)',
-  },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '24px',
-  },
-  title: {
-    fontSize: '24px',
-    fontWeight: 500,
-    color: 'var(--color-paper)',
-    margin: 0,
-  },
-  subtitle: {
-    fontSize: '14px',
-    color: 'var(--color-smoke)',
-    margin: '4px 0 0 0',
-  },
   layoutGrid: {
     display: 'grid',
     gridTemplateColumns: 'var(--tool-columns, minmax(0, 1.2fr) minmax(0, 1fr))',
