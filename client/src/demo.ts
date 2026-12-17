@@ -81,6 +81,7 @@ const commits: [string, string, string, number][] = [
 const history = commits.map(([hash, author_name, message, hours]) => ({hash, author_name, message, date: hoursAgo(hours)}));
 const branches = ["main", "feature/catalog", "feature/customer-orders", "fix/dispatch-retries"];
 let current = "main";
+const branchLogs = new Map(branches.map((name,i)=>[name,history.slice(i)]));
 const diffs: Record<string, string> = {
   "src/catalog.ts": "@@ -12 +12 @@\n-const lowStock = 2;\n+const lowStock = 5;",
   "src/checkout.ts": "@@ -24 +24 @@\n-if (!stock) return false;\n+if (stock < quantity) return false;",
@@ -121,7 +122,18 @@ export async function demoRequest(input: RequestInfo | URL, init?: RequestInit) 
     } else if (path === "git/checkout" && branches.includes(body.branch)) {
       current = body.branch;
     } else if (path === "git/branches" && body.name && !branches.includes(body.name)) {
+      const start = branchLogs.get(body.startPoint || current);
+      if (!start || !body.name.trim()) return denied();
       branches.push(body.name);
+      branchLogs.set(body.name, [...start]);
+      current = body.name;
+    } else if (path === "git/commit") {
+      const files = body.files as string[];
+      if (!body.message?.trim() || !files?.length || !files.every(file=>Object.hasOwn(diffs,file))) return denied();
+      branchLogs.get(current)!.unshift({
+        hash: crypto.randomUUID().slice(0,7), message:body.message, author_name:"Demo", date:new Date().toISOString()
+      });
+      files.forEach(file=>delete diffs[file]);
     } else if (path === "scripts/run" || path === "scripts/stop") {
       const script = scripts.find(item => item.name === body.scriptName);
       if (!script) return denied();
@@ -152,19 +164,19 @@ export async function demoRequest(input: RequestInfo | URL, init?: RequestInit) 
     case "health": return json(Object.fromEntries(Object.keys(environments).map((name, i) => [
       name, {db: {connected: true, latencyMs: [3, 42, 21][i]}, api: {status: "healthy", latencyMs: [8, 115, 56][i]}}
     ])));
-    case "git/status": return json({currentBranch: current, isClean: false, modifiedFiles: Object.keys(diffs), createdFiles: [], conflictedFiles: []});
+    case "git/status": return json({currentBranch: current, isClean: !Object.keys(diffs).length, modifiedFiles: Object.keys(diffs), createdFiles: [], conflictedFiles: []});
     case "git/branches": return json(branches.map((name, i) => {
-      const commit = history[i] ?? history[0];
+      const commit = branchLogs.get(name)![0];
       return {name, isCurrent: name === current, ahead: [0, 2, 3, 1][i] ?? 0, behind: [0, 1, 0, 4][i] ?? 0,
         lastCommitHash: commit.hash, lastCommitMessage: commit.message, lastCommitAuthor: commit.author_name, lastCommitDate: commit.date};
     }));
-    case "git/log": return json(history);
+    case "git/log": return json(branchLogs.get(current));
     case "git/file-diff": return json({diff: diffs[url.searchParams.get("file") || ""]});
     case "git/diff": return json({diff: Object.entries(diffs).map(([file, diff]) => file + "\n" + diff).join("\n")});
     case "git/stash": return json({stashes: [{index: 0, description: "WIP: ajustar filtros por precio"}]});
     case "git/tags": return json({tags: [{name:"v1.4.0", message:"Pedidos y envíos"}, {name:"v1.3.0", message:"Catálogo y clientes"}]});
-    case "git/pulls":
-    case "git/submodules": return json([]);
+    case "git/pulls": return json([]);
+    case "git/submodules": return json({submodules:[]});
     case "db/migrations": return json(migrations);
     case "scripts": return json(scripts);
     case "scripts/all/logs": return json({logs: scripts.filter(item => item.running)

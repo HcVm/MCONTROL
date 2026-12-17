@@ -1532,8 +1532,9 @@ app.post('/api/docker/containers/:id/action', async (req, res) => {
     if (!['start', 'stop', 'restart'].includes(action)) {
       return res.status(400).json({ error: 'Invalid action' });
     }
-    const { exec } = await import('child_process');
-    exec(`docker ${action} ${id}`, (err, stdout, stderr) => {
+    if (!/^[a-f0-9]{12,64}$/i.test(id)) return res.status(400).json({error:'Invalid container ID'});
+    const { execFile } = await import('child_process');
+    execFile('docker', [action, id], (err, stdout, stderr) => {
       if (err) {
         return res.status(500).json({ error: stderr || err.message });
       }
@@ -1547,8 +1548,10 @@ app.post('/api/docker/containers/:id/action', async (req, res) => {
 app.get('/api/docker/containers/:id/logs', async (req, res) => {
   try {
     const { id } = req.params;
-    const { exec } = await import('child_process');
-    exec(`docker logs --tail 200 ${id}`, (err, stdout, stderr) => {
+    if (!/^[a-f0-9]{12,64}$/i.test(id)) return res.status(400).json({error:'Invalid container ID'});
+    const { execFile } = await import('child_process');
+    execFile('docker', ['logs','--tail','200', id], {timeout:10000}, (err, stdout, stderr) => {
+      if (err) return res.status(500).json({error:'Could not read container logs'});
       res.json({ logs: (stdout + stderr).split('\n') });
     });
   } catch (err: any) {

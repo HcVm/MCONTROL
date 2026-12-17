@@ -115,30 +115,34 @@ function App() {
     }
   };
 
-  // 3. Fetch Git Data
+  const gitProject = useRef(-1);
+  const gitRequest = useRef<AbortController | null>(null);
+  const [gitError,setGitError] = useState('');
   const fetchGit = async () => {
-    if (!activeProject) return;
+    if (!activeProject || activeProjectIndex!==gitProject.current) return;
+    gitRequest.current?.abort();
+    const controller = new AbortController();
+    gitRequest.current = controller;
+    const {signal} = controller;
     setGitLoading(true);
+    setGitError('');
     try {
-      const statusRes = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/git/status`);
-      const statusData = await statusRes.json();
-      setGitStatus(statusData);
-
-      const branchRes = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/git/branches`);
-      const branchData = await branchRes.json();
-      setGitBranches(branchData);
-
-      const pullsRes = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/git/pulls`);
-      const pullsData = await pullsRes.json();
-      setGitPulls(pullsData);
-
-      const logsRes = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/git/log?limit=15`);
-      const logsData = await logsRes.json();
-      setCommitLogs(logsData);
-    } catch (err) {
-      console.error('Failed to fetch Git status:', err);
+      const results = await Promise.allSettled(['status','branches','pulls','log?limit=15'].map(async path=>{
+        const response = await fetch('http://localhost:5000/api/projects/'+activeProjectIndex+'/git/'+path,{signal});
+        const data = await response.json();
+        if (!response.ok || data.error || (path!=='status' && !Array.isArray(data))) throw new Error(path);
+        return data;
+      }));
+      if (signal.aborted) return;
+      const [status,branches,pulls,logs] = results.map(r=>r.status==='fulfilled'?r.value:null);
+      setGitStatus(status);
+      setGitBranches(branches ?? []);
+      setGitPulls(pulls ?? []);
+      setCommitLogs(logs ?? []);
+      const missing = ['status','branches','pull requests','history'].filter((_,i)=>results[i].status==='rejected');
+      if (missing.length) setGitError('Could not load '+missing.join(', ')+'. Try refreshing.');
     } finally {
-      setGitLoading(false);
+      if (!signal.aborted) setGitLoading(false);
     }
   };
 
@@ -164,10 +168,14 @@ function App() {
         setHealthData(null);
         fetchHealth();
       }
-      if (activeTab === 'git') fetchGit();
+      if (activeTab === 'git') {
+        gitProject.current = activeProjectIndex;
+        setGitStatus(null); setGitBranches([]); setGitPulls([]); setCommitLogs([]);
+        fetchGit();
+      }
       if (activeTab === 'migrations') fetchMigrations();
     }
-    return () => healthRequest.current?.abort();
+    return () => {gitProject.current=-1;healthRequest.current?.abort();gitRequest.current?.abort()};
   }, [activeProjectIndex, activeTab, projects]);
 
   const handleCheckoutBranch = async (branchName: string) => {
@@ -243,6 +251,7 @@ function App() {
   };
 
   const handleFetchGit = async () => {
+    if (import.meta.env.VITE_DEMO==='1') return fetchGit();
     if (!activeProject) return;
     setGitLoading(true);
     try {
@@ -573,6 +582,8 @@ function App() {
         )}
 
         {activeTab === 'git' && (
+          <>
+          {gitError && <p role="alert">{gitError}</p>}
           <GitPipeline
             projectIndex={activeProjectIndex}
             branches={gitBranches}
@@ -591,7 +602,7 @@ function App() {
             onViewFileDiff={handleViewFileDiff}
             onMergeBranch={handleMergeBranch}
             onResolveConflict={handleResolveConflict}
-          />
+          /></>
         )}
 
         {activeTab === 'dbexplorer' && activeProject && (
