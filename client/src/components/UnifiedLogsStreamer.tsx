@@ -1,198 +1,71 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Pause, Play, Search } from 'lucide-react';
 
-interface UnifiedLogsStreamerProps {
-  projectIndex: number;
+interface LogLine {
+  scriptName: string;
+  text: string;
 }
 
-export const UnifiedLogsStreamer: React.FC<UnifiedLogsStreamerProps> = ({ projectIndex }) => {
-  const [logs, setLogs] = useState<Array<{ scriptName: string; text: string }>>([]);
-  const [sources, setSources] = useState<string[]>([]);
-  const [activeSources, setActiveSources] = useState<Record<string, boolean>>({});
-
-
-  const fetchLogs = async () => {
-    try {
-      const res = await fetch(`http://localhost:5000/api/projects/${projectIndex}/scripts/all/logs`);
-      if (res.ok) {
-        const data = await res.json();
-        const logsList: Array<{ scriptName: string; text: string }> = data.logs || [];
-        setLogs(logsList);
-        
-        // Extract unique sources
-        const uniqueSources = Array.from(new Set(logsList.map(l => l.scriptName)));
-        setSources(uniqueSources);
-        
-        // Initialize source filters if not set
-        setActiveSources(prev => {
-          const next = { ...prev };
-          uniqueSources.forEach(src => {
-            if (next[src] === undefined) {
-              next[src] = true;
-            }
-          });
-          return next;
-        });
-      }
-    } catch {
-      // ignore
-    }
-  };
+export function UnifiedLogsStreamer({ projectIndex }: { projectIndex: number }) {
+  const [logs, setLogs] = useState<LogLine[]>([]);
+  const [paused, setPaused] = useState(false);
+  const [query, setQuery] = useState('');
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    fetchLogs();
-    const interval = setInterval(fetchLogs, 1500);
-    return () => clearInterval(interval);
-  }, [projectIndex]);
+    if (paused) return;
+    const controller = new AbortController();
+    let timer: number;
+    async function load() {
+      try {
+        const response = await fetch(`http://localhost:5000/api/projects/${projectIndex}/scripts/all/logs`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!controller.signal.aborted) {
+          setLogs(data.logs ?? []);
+          setFailed(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      }
+      if (!controller.signal.aborted) timer = window.setTimeout(load, 1500);
+    }
+    load();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [projectIndex, paused]);
 
-  const toggleSource = (src: string) => {
-    setActiveSources(prev => ({
-      ...prev,
-      [src]: !prev[src]
-    }));
-  };
+  const sources = [...new Set(logs.map(line => line.scriptName))];
+  const term = query.trim().toLowerCase();
+  const visible = logs.filter(line => !hidden.includes(line.scriptName) &&
+    (line.scriptName + ' ' + line.text).toLowerCase().includes(term));
 
-  const filteredLogs = logs.filter(l => activeSources[l.scriptName]);
-
-  return (
-    <div style={styles.container}>
-      <div style={styles.header}>
-        <div>
-          <h2 style={styles.title}>Unified Debugger Logs</h2>
-          <p style={styles.subtitle}>Consolidate outputs from all background scripts in a single real-time stream</p>
-        </div>
-      </div>
-
-      <div style={styles.layout}>
-        {/* Left column: Filters */}
-        <div className="glass-panel" style={styles.filtersPanel}>
-          <h3 style={styles.sectionTitle}>Log Sources</h3>
-          {sources.length > 0 ? (
-            <div style={styles.sourcesList}>
-              {sources.map(src => (
-                <label key={src} style={styles.sourceLabel}>
-                  <input
-                    type="checkbox"
-                    checked={activeSources[src] !== false}
-                    onChange={() => toggleSource(src)}
-                    style={{ marginRight: '10px' }}
-                  />
-                  <span>💻 {src}</span>
-                </label>
-              ))}
-            </div>
-          ) : (
-            <div style={styles.empty}>No active background tasks emitting logs.</div>
-          )}
-        </div>
-
-        {/* Right column: Combined terminal feed */}
-        <div className="glass-panel" style={styles.terminalPanel}>
-          <h3 style={styles.sectionTitle}>Unified Output Feed</h3>
-          <div style={styles.terminalContainer}>
-            {filteredLogs.length > 0 ? (
-              <pre style={styles.terminalPre}>
-                {filteredLogs.map((l, idx) => (
-                  <div key={idx} style={styles.logLine}>
-                    <span style={styles.sourceTag}>[{l.scriptName}]</span>
-                    <span style={styles.logText}> {l.text}</span>
-                  </div>
-                ))}
-              </pre>
-            ) : (
-              <div style={styles.empty}>Empty log feed. Select sources to review output logs.</div>
-            )}
-          </div>
-        </div>
-      </div>
+  return <div className="overview">
+    <header className="overview-title">
+      <h1>Unified Logs</h1>
+      <button className="btn btn-secondary" onClick={() => setPaused(!paused)}>
+        {paused ? <Play size={15} /> : <Pause size={15} />} {paused ? 'Resume' : 'Pause'}
+      </button>
+    </header>
+    <label className="log-search">
+      <Search size={16} />
+      <input type="search" aria-label="Filter logs" placeholder="Search messages or sources"
+        value={query} onChange={event => setQuery(event.target.value)} />
+    </label>
+    <div className="log-filters">
+      {sources.map(source => <label key={source}>
+        <input type="checkbox" checked={!hidden.includes(source)} onChange={() =>
+          setHidden(prev => prev.includes(source) ? prev.filter(name => name !== source) : [...prev, source])} />
+        {source}
+      </label>)}
+      <small>{visible.length} / {logs.length} lines</small>
     </div>
-  );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    padding: '24px',
-    fontFamily: 'var(--font-dm-sans)',
-  },
-  header: {
-    marginBottom: '24px',
-  },
-  title: {
-    fontSize: '24px',
-    fontWeight: 500,
-    color: 'var(--color-paper)',
-    margin: 0,
-  },
-  subtitle: {
-    fontSize: '14px',
-    color: 'var(--color-smoke)',
-    margin: '4px 0 0 0',
-  },
-  layout: {
-    display: 'grid',
-    gridTemplateColumns: '240px 1fr',
-    gap: '24px',
-    height: 'calc(100vh - 120px)',
-  },
-  filtersPanel: {
-    padding: '20px',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  terminalPanel: {
-    padding: '20px',
-    display: 'flex',
-    flexDirection: 'column',
-    overflow: 'hidden',
-  },
-  sectionTitle: {
-    fontSize: '12px',
-    color: 'var(--color-smoke)',
-    fontWeight: 700,
-    letterSpacing: '0.5px',
-    margin: '0 0 16px 0',
-    textTransform: 'uppercase',
-  },
-  sourcesList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  },
-  sourceLabel: {
-    display: 'flex',
-    alignItems: 'center',
-    fontSize: '14px',
-    color: 'var(--color-bone)',
-    cursor: 'pointer',
-  },
-  terminalContainer: {
-    flexGrow: 1,
-    overflow: 'auto',
-    background: 'rgba(10, 10, 10, 0.95)',
-    borderRadius: '10px',
-    padding: '16px',
-    border: '1px solid rgba(229,229,229,0.06)',
-  },
-  terminalPre: {
-    background: 'transparent',
-    margin: 0,
-    whiteSpace: 'pre-wrap',
-    lineHeight: '1.5',
-    fontFamily: 'var(--font-geist)',
-    fontSize: '12px',
-  },
-  logLine: {
-    marginBottom: '4px',
-  },
-  sourceTag: {
-    color: '#818cf8',
-    fontWeight: 600,
-  },
-  logText: {
-    color: '#e2e8f0',
-  },
-  empty: {
-    fontSize: '13px',
-    color: 'var(--color-smoke)',
-    fontStyle: 'italic',
-  },
-};
+    {failed && <p role="alert">Connection lost. Retrying…</p>}
+    <div className="log-feed">
+      {visible.map((line, index) => <div key={index}><span>{line.scriptName}</span>{line.text}</div>)}
+      {!visible.length && <p>{logs.length ? 'No lines match your filters.' : 'No log output yet.'}</p>}
+    </div>
+  </div>;
+}

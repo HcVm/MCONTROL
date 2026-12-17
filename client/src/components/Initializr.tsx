@@ -283,7 +283,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   layout: {
     display: 'grid',
-    gridTemplateColumns: '1.2fr 0.8fr',
+    gridTemplateColumns: 'var(--tool-columns, minmax(0, 1.2fr) minmax(0, 0.8fr))',
     gap: '32px',
   },
   form: {

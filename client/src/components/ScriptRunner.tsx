@@ -330,9 +330,9 @@ const styles: Record<string, React.CSSProperties> = {
   },
   layout: {
     display: 'grid',
-    gridTemplateColumns: '320px 1fr',
+    gridTemplateColumns: 'var(--tool-columns, 320px minmax(0, 1fr))',
     gap: '24px',
-    height: 'calc(100vh - 120px)',
+    height: 'var(--tool-height, calc(100vh - 120px))',
   },
   scriptsPanel: {
     padding: '20px',

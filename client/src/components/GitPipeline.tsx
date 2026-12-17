@@ -1149,7 +1149,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   layoutGrid: {
     display: 'grid',
-    gridTemplateColumns: '1.2fr 1fr',
+    gridTemplateColumns: 'var(--tool-columns, minmax(0, 1.2fr) minmax(0, 1fr))',
     gap: '24px',
   },
   activeBranchCard: {

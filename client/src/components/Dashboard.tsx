@@ -1,368 +1,173 @@
-import React from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Clock3, Cpu, Database, Globe, MemoryStick, RefreshCw, Square, Terminal, ArrowUpRight } from 'lucide-react';
 
+interface ProcessInfo {
+  key: string;
+  scriptName: string;
+  pid?: number;
+  projectIndex: number;
+}
+interface Diagnostics {
+  cpuCount: number;
+  cpuLoad: number | null;
+  memoryUsage: number;
+  usedMemoryGB: number;
+  totalMemoryGB: number;
+  systemUptime: number;
+  activeProcesses: ProcessInfo[];
+}
+interface Health {
+  db: { connected: boolean; latencyMs: number; error?: string };
+  api: { status: string; latencyMs: number };
+}
 interface DashboardProps {
-  project: any;
-  healthData: Record<string, any> | null;
+  project: {projectName: string; environments: Record<string, {db: { type: string }; apiUrl?: string}>};
+  projectIndex: number;
+  healthData: Record<string, Health> | null;
   loading: boolean;
   onRefresh: () => void;
+  onNavigate: (tab: string) => void;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({
-  project,
-  healthData,
-  loading,
-  onRefresh,
-}) => {
-  const [diagData, setDiagData] = React.useState<any>(null);
-  const [killingPid, setKillingPid] = React.useState<string | null>(null);
+function uptime(seconds: number) {
+  return [Math.floor(seconds / 86400) + 'd', Math.floor(seconds / 3600) % 24 + 'h',
+    Math.floor(seconds / 60) % 60 + 'm'].slice(seconds < 86400 ? 1 : 0).join(' ');
+}
 
-  const fetchDiagnostics = async () => {
+export function Dashboard({ project, projectIndex, healthData, loading, onRefresh, onNavigate }: DashboardProps) {
+  const [stats, setStats] = useState<Diagnostics | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [stopping, setStopping] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const refreshStats = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await fetch('http://localhost:5000/api/system/diagnostics');
-      if (res.ok) {
-        const data = await res.json();
-        setDiagData(data);
+      const response = await fetch('http://localhost:5000/api/system/diagnostics', { signal });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (!Array.isArray(data?.activeProcesses) || !Number.isFinite(data.systemUptime)
+        || !Number.isFinite(data.memoryUsage)) throw new Error('Incomplete diagnostics');
+      if (!signal?.aborted) {
+        setStats(data);
+        setUnavailable(false);
       }
     } catch {
-      // ignore
+      if (!signal?.aborted) setUnavailable(true);
     }
-  };
-
-  React.useEffect(() => {
-    fetchDiagnostics();
-    const timer = setInterval(fetchDiagnostics, 3000);
-    return () => clearInterval(timer);
   }, []);
 
-  const handleKillProcess = async (projectIndex: number, scriptName: string, key: string) => {
-    setKillingPid(key);
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number;
+    async function poll() {
+      if (!document.hidden) await refreshStats(controller.signal);
+      if (!controller.signal.aborted) timer = window.setTimeout(poll, 3000);
+    }
+    poll();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [refreshStats]);
+
+  async function stop(process: ProcessInfo) {
+    if (!window.confirm('Stop ' + process.scriptName + ' in ' + project.projectName + '?')) return;
+    setStopping(process.key);
+    setError('');
     try {
-      const res = await fetch(`http://localhost:5000/api/projects/${projectIndex}/scripts/stop`, {
+      const response = await fetch('http://localhost:5000/api/projects/' + projectIndex + '/scripts/stop', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scriptName })
+        body: JSON.stringify({ scriptName: process.scriptName }),
       });
-      if (res.ok) {
-        fetchDiagnostics();
-      } else {
-        alert('Failed to kill process');
-      }
+      if (!response.ok) throw new Error();
+      await refreshStats();
     } catch {
-      alert('Network error killing process');
+      setError('Could not stop ' + process.scriptName + '. Check your server connection.');
     } finally {
-      setKillingPid(null);
+      setStopping(null);
     }
-  };
+  }
 
-  if (!project) return <div>No target configured</div>;
-
+  if (!project) return null;
+  const processes = stats?.activeProcesses.filter(proc => proc.projectIndex === projectIndex) ?? [];
+  const endpoints = Object.entries(project.environments);
+  const demo = import.meta.env.VITE_DEMO === '1';
   return (
-    <div style={styles.container}>
-      <div style={styles.header}>
+    <div className="overview">
+      <header className="overview-title">
         <div>
-          <h2 style={styles.title}>Deck Overview</h2>
-          <p style={styles.subtitle}>Pre-dawn environment metrics for {project.projectName}</p>
+          <div className="project-line">{project.projectName} {demo && <span>Demo</span>}</div>
+          <h1>Environments</h1>
         </div>
-        <button onClick={onRefresh} className="btn btn-primary" disabled={loading}>
-          {loading ? 'Polling...' : '🔄 Poll Deck'}
+        <button className="btn btn-secondary" disabled={loading} onClick={() => { onRefresh(); refreshStats(); }}>
+          <RefreshCw size={15} /> {loading ? 'Checking…' : 'Refresh'}
         </button>
-      </div>
+      </header>
 
-      {/* System Diagnostics & Active Processes HUD */}
-      {diagData && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '24px', marginBottom: '32px' }}>
-          {/* Health gauges */}
-          <div className="glass-panel" style={{ padding: '20px', borderRadius: 'var(--radius-cards)', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <h3 style={{ ...styles.sectionHeading, margin: 0 }}>📟 System Health</h3>
-            
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: 'var(--color-mist)', marginBottom: '6px' }}>
-                <span>CPU Load</span>
-                <span style={{ fontWeight: 600, color: 'var(--color-paper)' }}>{diagData.cpuLoad}%</span>
-              </div>
-              <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '4px', height: '6px', overflow: 'hidden' }}>
-                <div style={{ background: diagData.cpuLoad > 80 ? '#f87171' : '#34d399', width: `${diagData.cpuLoad}%`, height: '100%', transition: 'width 0.5s' }} />
-              </div>
-              <span style={{ fontSize: '11px', color: 'var(--color-smoke)' }}>{diagData.cpuCount} Cores Available</span>
-            </div>
-
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: 'var(--color-mist)', marginBottom: '6px' }}>
-                <span>Memory Utilization</span>
-                <span style={{ fontWeight: 600, color: 'var(--color-paper)' }}>{diagData.memoryUsage}%</span>
-              </div>
-              <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '4px', height: '6px', overflow: 'hidden' }}>
-                <div style={{ background: diagData.memoryUsage > 90 ? '#f87171' : '#34d399', width: `${diagData.memoryUsage}%`, height: '100%', transition: 'width 0.5s' }} />
-              </div>
-              <span style={{ fontSize: '11px', color: 'var(--color-smoke)' }}>Used: {diagData.usedMemoryGB}GB / Total: {diagData.totalMemoryGB}GB</span>
-            </div>
-
-            <div style={{ borderTop: '1px solid rgba(229, 229, 229, 0.06)', paddingTop: '12px', display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-smoke)' }}>
-              <span>Host Uptime:</span>
-              <span style={{ color: 'var(--color-bone)', fontFamily: 'var(--font-geist)' }}>
-                {Math.floor(diagData.systemUptime / 3600)}h {Math.floor((diagData.systemUptime % 3600) / 60)}m
-              </span>
-            </div>
-          </div>
-
-          {/* Active Process HUD Table */}
-          <div className="glass-panel" style={{ padding: '20px', borderRadius: 'var(--radius-cards)', display: 'flex', flexDirection: 'column' }}>
-            <h3 style={{ ...styles.sectionHeading, margin: '0 0 12px 0' }}>⚙️ Running Tasks Cockpit</h3>
-            
-            <div style={{ flexGrow: 1, overflowY: 'auto', maxHeight: '160px' }}>
-              {diagData.activeProcesses && diagData.activeProcesses.length > 0 ? (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid rgba(229,229,229,0.06)', textAlign: 'left', color: 'var(--color-smoke)' }}>
-                      <th style={{ padding: '6px 4px', fontWeight: 500 }}>TASK NAME</th>
-                      <th style={{ padding: '6px 4px', fontWeight: 500 }}>PID</th>
-                      <th style={{ padding: '6px 4px', fontWeight: 500, textAlign: 'right' }}>ACTION</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {diagData.activeProcesses.map((proc: any) => (
-                      <tr key={proc.key} style={{ borderBottom: '1px solid rgba(229,229,229,0.03)', color: 'var(--color-bone)' }}>
-                        <td style={{ padding: '8px 4px', fontWeight: 600 }}>💻 {proc.scriptName}</td>
-                        <td style={{ padding: '8px 4px', fontFamily: 'var(--font-geist)', fontSize: '12px', color: 'var(--color-smoke)' }}>{proc.pid || 'N/A'}</td>
-                        <td style={{ padding: '8px 4px', textAlign: 'right' }}>
-                          <button
-                            disabled={killingPid === proc.key}
-                            onClick={() => handleKillProcess(proc.projectIndex, proc.scriptName, proc.key)}
-                            style={{
-                              background: 'rgba(239, 68, 68, 0.1)',
-                              border: '1px solid rgba(239,68,68,0.2)',
-                              color: '#f87171',
-                              borderRadius: '4px',
-                              padding: '2px 8px',
-                              fontSize: '11px',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            {killingPid === proc.key ? 'Killing...' : 'Abort'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <div style={{ color: 'var(--color-smoke)', fontStyle: 'italic', fontSize: '13px', paddingTop: '20px' }}>
-                  No active background script runners detected.
-                </div>
-              )}
-            </div>
-          </div>
+      <section className="telemetry" aria-label="Host diagnostics">
+        <div>
+          <h3><Cpu /> CPU usage</h3>
+          <strong>{stats?.cpuLoad == null ? '—' : stats.cpuLoad + '%'}</strong>
+          <small>{stats ? stats.cpuCount + ' cores' : 'Awaiting data'}</small>
+          <meter aria-label="CPU usage" max={100} value={stats?.cpuLoad ?? 0} />
         </div>
-      )}
+        <div>
+          <h3><MemoryStick /> Memory</h3>
+          <strong>{stats ? stats.memoryUsage + '%' : '—'}</strong>
+          <small>{stats && stats.usedMemoryGB + ' / ' + stats.totalMemoryGB + ' GB'}</small>
+          <meter aria-label="Memory usage" max={100} value={stats?.memoryUsage ?? 0} />
+        </div>
+        <div>
+          <h3><Clock3 /> Host uptime</h3>
+          <strong>{stats ? uptime(stats.systemUptime) : '—'}</strong>
+          <small className="poll-state">{unavailable ? 'Disconnected' : stats ? (demo ? 'Simulated activity' : 'Updates every 3s') : 'Connecting…'}</small>
+        </div>
+      </section>
+      {unavailable && <p role="alert">Host metrics unavailable. Check the MCONTROL server.</p>}
 
-      <div style={styles.grid}>
-        {Object.entries(project.environments).map(([envName, envConfig]: [string, any]) => {
-          const health = healthData ? healthData[envName] : null;
-          const dbConnected = health?.db?.connected;
-          const dbLatency = health?.db?.latencyMs;
-          const dbError = health?.db?.error;
-          const apiStatus = health?.api?.status;
-          const apiLatency = health?.api?.latencyMs;
-
-          return (
-            <div key={envName} className="glass-panel" style={styles.card}>
-              <div style={styles.cardHeader}>
-                <h3 style={styles.envTitle}>{envName.toUpperCase()}</h3>
-                {health ? (
-                  dbConnected && (apiStatus === 'healthy' || apiStatus === 'N/A') ? (
-                    <span className="badge badge-success">
-                      <span className="badge-dot" /> Operational
-                    </span>
-                  ) : (
-                    <span className="badge badge-error">
-                      <span className="badge-dot" /> Degraded
-                    </span>
-                  )
-                ) : (
-                  <span className="badge badge-warning">
-                    <span className="badge-dot" /> Awaiting
-                  </span>
-                )}
+      <section className="service-section">
+        <h2>Service health</h2>
+        <div className="service-grid">
+          {endpoints.map(([name, config]) => {
+            const status = healthData?.[name];
+            const online = status?.db.connected && (!config.apiUrl || status.api.status === 'healthy');
+            return <article key={name}>
+              <header><h3>{name}</h3>
+                <span className={'health ' + (!status ? 'unknown' : online ? 'online' : 'offline')}>
+                  {!status ? (loading ? 'Checking' : 'Unavailable') : online ? 'Operational' : 'Degraded'}
+                </span>
+              </header>
+              <div className="service">
+                <Database /><div><strong>{config.db.type}</strong><small>{status ? status.db.connected ? 'Connected' : 'Disconnected' : 'Database'}</small></div>
+                <span>{status?.db.connected ? status.db.latencyMs + ' ms' : '—'}</span>
               </div>
-
-              <div style={styles.metricSection}>
-                <h4 style={styles.sectionHeading}>🗄️ Database Deck</h4>
-                <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Engine:</span>
-                  <span style={styles.metaValue}>{envConfig.db.type.toUpperCase()}</span>
-                </div>
-                {health ? (
-                  <>
-                    <div style={styles.metaRow}>
-                      <span style={styles.metaLabel}>Connection:</span>
-                      <span style={dbConnected ? styles.textSuccess : styles.textError}>
-                        {dbConnected ? 'Active' : 'Offline'}
-                      </span>
-                    </div>
-                    {dbConnected && (
-                      <div style={styles.metaRow}>
-                        <span style={styles.metaLabel}>Ping:</span>
-                        <span style={styles.metaValue}>{dbLatency}ms</span>
-                      </div>
-                    )}
-                    {dbError && (
-                      <div style={styles.errorBox}>
-                        {dbError}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div style={styles.textMuted}>Connecting to driver...</div>
-                )}
+              {status?.db.error && <p role="alert">{status.db.error}</p>}
+              <div className="service">
+                <Globe /><div><strong>API</strong><small title={config.apiUrl}>{config.apiUrl || 'Unconfigured'}</small></div>
+                <span>{!config.apiUrl || !status ? '—' : status.api.status === 'healthy' ? status.api.latencyMs + ' ms' : 'Offline'}</span>
               </div>
+            </article>;
+          })}
+        </div>
+        {!endpoints.length && <button className="btn" onClick={() => onNavigate('settings')}>Configure environments</button>}
+      </section>
 
-              <div className="hairline-divider" style={{ margin: '8px 0' }} />
-
-              <div style={styles.metricSection}>
-                <h4 style={styles.sectionHeading}>🌐 API Status</h4>
-                <div style={styles.metaRow}>
-                  <span style={styles.metaLabel}>Endpoint:</span>
-                  <span style={{ ...styles.metaValue, ...styles.codeText }}>
-                    {envConfig.apiUrl || 'Unconfigured'}
-                  </span>
-                </div>
-                {envConfig.apiUrl ? (
-                  health ? (
-                    <>
-                      <div style={styles.metaRow}>
-                        <span style={styles.metaLabel}>HTTP Status:</span>
-                        <span
-                          style={
-                            apiStatus === 'healthy' ? styles.textSuccess : styles.textError
-                          }
-                        >
-                          {apiStatus === 'healthy' ? 'Healthy' : 'Unreachable'}
-                        </span>
-                      </div>
-                      {apiStatus === 'healthy' && (
-                        <div style={styles.metaRow}>
-                          <span style={styles.metaLabel}>Latency:</span>
-                          <span style={styles.metaValue}>{apiLatency}ms</span>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div style={styles.textMuted}>Probing REST API...</div>
-                  )
-                ) : (
-                  <div style={styles.textMuted}>No public route provided</div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <section className="process-section">
+        <header>
+          <h2>Running tasks {stats && <small>{processes.length}</small>}</h2>
+          <button onClick={() => onNavigate('unifiedlogs')}>View logs <ArrowUpRight size={15} /></button>
+        </header>
+        <div className="process-list">
+          {processes.map(proc => <div key={proc.key}>
+            <Terminal size={16} /><strong>{proc.scriptName}</strong>
+            <small>PID {proc.pid ?? '—'}</small>
+            <button disabled={!!stopping || unavailable} onClick={() => stop(proc)} aria-label={'Stop ' + proc.scriptName}>
+              <Square size={12} />{stopping === proc.key ? 'Stopping…' : 'Stop'}
+            </button>
+          </div>)}
+          {!processes.length && <div>{stats ? 'No tasks running' : 'Waiting for task data'}
+            <button onClick={() => onNavigate('tasks')}>Tasks Console <ArrowUpRight size={15} /></button>
+          </div>}
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </section>
     </div>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    padding: '40px',
-    maxWidth: 'var(--page-max-width)',
-    margin: '0 auto',
-    fontFamily: 'var(--font-dm-sans)',
-  },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '40px',
-  },
-  title: {
-    fontSize: '2rem',
-    fontWeight: 500,
-    color: 'var(--color-paper)',
-    fontFamily: 'var(--font-geist)',
-  },
-  subtitle: {
-    color: 'var(--color-smoke)',
-    fontSize: '15px',
-    marginTop: '6px',
-  },
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-    gap: '24px',
-  },
-  card: {
-    padding: 'var(--card-padding)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '20px',
-    borderRadius: 'var(--radius-cards)',
-  },
-  cardHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottom: '1px solid rgba(229, 229, 229, 0.06)',
-    paddingBottom: '16px',
-  },
-  envTitle: {
-    fontSize: '18px',
-    fontWeight: 500,
-    color: 'var(--color-paper)',
-    fontFamily: 'var(--font-geist)',
-  },
-  metricSection: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  },
-  sectionHeading: {
-    fontSize: '13px',
-    color: 'var(--color-smoke)',
-    fontWeight: 500,
-    textTransform: 'uppercase',
-    letterSpacing: '0.35px',
-  },
-  metaRow: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    fontSize: '15px',
-  },
-  metaLabel: {
-    color: 'var(--color-mist)',
-  },
-  metaValue: {
-    color: 'var(--color-bone)',
-    fontWeight: 500,
-  },
-  codeText: {
-    fontFamily: 'var(--font-geist)',
-    fontSize: '14px',
-    background: 'rgba(255, 255, 255, 0.03)',
-    padding: '2px 8px',
-    borderRadius: '6px',
-    wordBreak: 'break-all',
-  },
-  textSuccess: {
-    color: '#34d399',
-    fontWeight: 500,
-  },
-  textError: {
-    color: '#f87171',
-    fontWeight: 500,
-  },
-  textMuted: {
-    color: 'var(--color-smoke)',
-    fontSize: '14px',
-    fontStyle: 'italic',
-  },
-  errorBox: {
-    background: 'rgba(239, 68, 68, 0.05)',
-    border: '1px solid rgba(239, 68, 68, 0.1)',
-    borderRadius: '8px',
-    color: '#f87171',
-    padding: '12px',
-    fontSize: '14px',
-    lineHeight: '1.4',
-    wordBreak: 'break-all',
-  },
-};
+}

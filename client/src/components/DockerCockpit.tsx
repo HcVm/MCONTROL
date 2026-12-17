@@ -235,9 +235,9 @@ const styles: Record<string, React.CSSProperties> = {
   },
   layout: {
     display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
+    gridTemplateColumns: 'var(--tool-columns, minmax(0, 1fr) minmax(0, 1fr))',
     gap: '24px',
-    height: 'calc(100vh - 120px)',
+    height: 'var(--tool-height, calc(100vh - 120px))',
   },
   matrixPanel: {
     padding: '20px',

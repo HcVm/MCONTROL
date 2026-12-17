@@ -2,11 +2,11 @@
 
 :root {
   /* Colors */
-  --color-void: #0a0a0a;
+  --color-void: #0d0e13;
   --color-char: #1d1d1d;
   --color-iron: #3d3d3d;
   --color-slate: #505050;
-  --color-smoke: #797979;
+  --color-smoke: #a2a5b4;
   --color-graphite: #161616;
   --color-ink: #282828;
   --color-fog: #686868;
@@ -82,9 +82,9 @@
   --radius-full-2: 9999px;
 
   /* Named Radii */
-  --radius-pill: 9999px;
+  --radius-pill: 9px;
   --radius-tags: 9999px;
-  --radius-cards: 24px;
+  --radius-cards: 14px;
   --radius-inputs: 10px;
   --radius-buttons: 9999px;
   --radius-iconcontainers: 4px;
@@ -117,36 +117,6 @@ body {
   position: relative;
 }
 
-/* Atmospheric pre-dawn backdrop wash */
-body::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 50vh;
-  background: var(--gradient-dawn-wash);
-  opacity: 0.12;
-  filter: blur(80px);
-  pointer-events: none;
-  z-index: -2;
-}
-
-body::after {
-  content: '';
-  position: absolute;
-  top: 10%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 800px;
-  height: 400px;
-  background: radial-gradient(circle, rgba(107,98,242,0.18) 0%, transparent 70%);
-  filter: blur(60px);
-  pointer-events: none;
-  z-index: -1;
-}
-
-/* Glassmorphism surfaces styling */
 .glass-panel {
   background: rgba(29, 29, 29, 0.75);
   backdrop-filter: var(--glass-blur);
@@ -160,13 +130,6 @@ body::after {
 .glass-panel:hover {
   border-color: rgba(229, 229, 229, 0.15);
   background: rgba(29, 29, 29, 0.85);
-}
-
-/* Layout Grid */
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  min-height: 100vh;
 }
 
 /* Typography styles based on spec */
@@ -195,7 +158,7 @@ h3 {
   color: var(--color-bone);
 }
 
-/* Standardized Buttons - Pill radii (9999px) */
+/* Buttons */
 .btn {
   font-family: var(--font-dm-sans);
   font-size: 15px;

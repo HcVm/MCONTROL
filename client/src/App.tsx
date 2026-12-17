@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './components/Dashboard';
 import { GitPipeline } from './components/GitPipeline';
@@ -19,22 +19,18 @@ import { demoRequest } from './demo';
 const originalFetch = window.fetch;
 window.fetch = async (input, init) => {
   if (import.meta.env.VITE_DEMO === '1') return demoRequest(input, init);
-  const token = localStorage.getItem('mc_access_token') || '';
-  const newInit = { ...init } as any;
-  newInit.headers = {
-    ...newInit.headers,
-    'Authorization': `Bearer ${token}`
-  };
-  
-  try {
-    const response = await originalFetch(input, newInit);
-    if (response.status === 401 || response.status === 403) {
-      window.dispatchEvent(new Event('mc_unauthorized'));
-    }
-    return response;
-  } catch (err) {
-    return originalFetch(input, newInit);
+  const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+  if (url.origin !== 'http://localhost:5000' || !url.pathname.startsWith('/api/')) {
+    return originalFetch(input, init);
   }
+  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+  const token = localStorage.getItem('mc_access_token');
+  if (token) headers.set('Authorization', 'Bearer ' + token);
+  const response = await originalFetch(input, { ...init, headers });
+  if (response.status === 401 || response.status === 403) {
+    window.dispatchEvent(new Event('mc_unauthorized'));
+  }
+  return response;
 };
 
 interface Project {
@@ -49,6 +45,8 @@ function App() {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [loginToken, setLoginToken] = useState('');
   const [activeProjectIndex, setActiveProjectIndex] = useState(0);
+  const [connection, setConnection] = useState<'pending' | 'online' | 'offline'>('pending');
+  const healthRequest = useRef<AbortController | null>(null);
   const [activeTab, setActiveTab] = useState('environments');
   
   // Loaded state metrics
@@ -75,9 +73,13 @@ function App() {
   const fetchProjects = async () => {
     try {
       const res = await fetch('http://localhost:5000/api/projects');
+      if (!res.ok) throw new Error(res.statusText);
       const data = await res.json();
+      if (!Array.isArray(data)) throw new Error('Invalid project list');
       setProjects(data);
+      setConnection('online');
     } catch (err) {
+      setConnection('offline');
       console.error('Failed to load projects:', err);
     }
   };
@@ -97,15 +99,19 @@ function App() {
   // 2. Fetch Health Check
   const fetchHealth = async () => {
     if (!activeProject) return;
+    healthRequest.current?.abort();
+    const controller = new AbortController();
+    healthRequest.current = controller;
     setHealthLoading(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/health`);
+      const res = await fetch(`http://localhost:5000/api/projects/${activeProjectIndex}/health`, { signal: controller.signal });
+      if (!res.ok) throw new Error(res.statusText);
       const data = await res.json();
-      setHealthData(data);
-    } catch (err) {
-      console.error('Failed to poll health checks:', err);
+      if (!controller.signal.aborted) setHealthData(data);
+    } catch {
+      if (!controller.signal.aborted) setHealthData(null);
     } finally {
-      setHealthLoading(false);
+      if (!controller.signal.aborted) setHealthLoading(false);
     }
   };
 
@@ -154,10 +160,14 @@ function App() {
   // Trigger content refreshes when project or tab changes
   useEffect(() => {
     if (activeProject) {
-      if (activeTab === 'environments') fetchHealth();
+      if (activeTab === 'environments') {
+        setHealthData(null);
+        fetchHealth();
+      }
       if (activeTab === 'git') fetchGit();
       if (activeTab === 'migrations') fetchMigrations();
     }
+    return () => healthRequest.current?.abort();
   }, [activeProjectIndex, activeTab, projects]);
 
   const handleCheckoutBranch = async (branchName: string) => {
@@ -536,9 +546,25 @@ function App() {
         onAddProjectClick={() => setActiveTab('settings')}
       />
 
-      <main style={{ overflowY: 'auto', height: '100vh' }}>
+      <main className="workspace" key={activeTab + ':' + activeProjectIndex}>
+        {!activeProject && !['settings', 'initializr', 'blueprint', 'docker'].includes(activeTab) ? (
+          <div className="empty-workspace" role="status">
+            {connection === 'pending' && <p>Loading projects…</p>}
+            {connection === 'offline' && <>
+              <h2>Server unavailable</h2>
+              <p>Start the MCONTROL server on port 5000 to load your workspace.</p>
+              <button className="btn btn-primary" onClick={() => { setConnection('pending'); fetchProjects(); }}>Retry connection</button>
+            </>}
+            {connection === 'online' && <>
+              <h2>Set up your workspace</h2>
+              <button className="btn btn-primary" onClick={() => setActiveTab('settings')}>Add project</button>
+            </>}
+          </div>
+        ) : <>
         {activeTab === 'environments' && (
           <Dashboard
+            projectIndex={activeProjectIndex}
+            onNavigate={setActiveTab}
             project={activeProject}
             healthData={healthData}
             loading={healthLoading}
@@ -635,6 +661,7 @@ function App() {
         {activeTab === 'blueprint' && (
           <BlueprintManual />
         )}
+        </>}
       </main>
 
       {/* Diff comparison modal */}
