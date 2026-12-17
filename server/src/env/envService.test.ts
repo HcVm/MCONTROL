@@ -88,6 +88,13 @@ INVALID_LINE
   });
 
   describe('saveEnvVariables', () => {
+    it('preserves quoted values and Windows line endings when editing another key', () => {
+      const file = path.join(TEST_DIR, '.env.quoted');
+      fs.writeFileSync(file, 'NAME = "Store #1"\r\nMODE="dev"\r\n');
+      saveEnvVariables(file, { NAME: 'Store #1', MODE: 'test' });
+      expect(fs.readFileSync(file, 'utf8')).toBe('NAME = "Store #1"\r\nMODE="test"\r\n');
+    });
+
     it('should write variables, append new ones, and preserve comments', () => {
       const filePath = path.join(TEST_DIR, '.env.write_test');
       const initialContent = `# Init Config

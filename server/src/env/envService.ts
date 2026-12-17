@@ -23,7 +23,7 @@ export function listEnvFiles(dirPath: string): string[] {
   try {
     const files = fs.readdirSync(dirPath);
     return files
-      .filter(file => file.startsWith('.env'))
+      .filter(file => file.startsWith('.env') && fs.lstatSync(path.join(dirPath, file)).isFile())
       .map(file => path.join(dirPath, file));
   } catch (err) {
     console.error(`Failed to list env files in ${dirPath}:`, err);
@@ -69,9 +69,11 @@ export function parseEnvContent(content: string): EnvLine[] {
  */
 export function saveEnvVariables(filePath: string, variables: Record<string, string>): void {
   let lines: EnvLine[] = [];
+  let newline = '\n';
   
   if (fs.existsSync(filePath)) {
     const content = fs.readFileSync(filePath, 'utf-8');
+    if (content.includes('\r\n')) newline = '\r\n';
     lines = parseEnvContent(content);
   }
   
@@ -84,7 +86,9 @@ export function saveEnvVariables(filePath: string, variables: Record<string, str
       if (updatedKeys.has(line.key)) {
         const newValue = variables[line.key];
         // Retain format if possible, or standard key=value
-        newLines.push(`${line.key}=${newValue}`);
+        const quote = line.raw.match(/=\s*(['"])/)?.[1];
+        const formatted = quote && !newValue.includes(quote) ? quote + newValue + quote : newValue;
+        newLines.push(line.value === newValue ? line.raw : line.key + '=' + formatted);
         updatedKeys.delete(line.key); // Done with this key
       } else {
         // Key was deleted or not included in variables, skip it (deletes the key)
@@ -101,7 +105,7 @@ export function saveEnvVariables(filePath: string, variables: Record<string, str
   }
   
   // 3. Write back to disk
-  fs.writeFileSync(filePath, newLines.join('\n'), 'utf-8');
+  fs.writeFileSync(filePath, newLines.join(newline), 'utf-8');
 }
 
 /**

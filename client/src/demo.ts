@@ -87,10 +87,25 @@ const diffs: Record<string, string> = {
   "src/checkout.ts": "@@ -24 +24 @@\n-if (!stock) return false;\n+if (stock < quantity) return false;",
   "src/jobs/orders.ts": "@@ -6 +6 @@\n-const retries = 1;\n+const retries = 3;",
 };
-const envFiles = Object.keys(environments).map((name, i) => ({
+const envFiles: {fileName:string;filePath:string;variables:Record<string,string>}[] = Object.keys(environments).map((name, i) => ({
   fileName: ".env." + name, filePath: "/demo/store/.env." + name,
   variables: { APP_NAME: "Tienda", MODE: name, CURRENCY: "PEN", CACHE_TTL: ["30", "90", "300"][i], LOG_LEVEL: i === 0 ? "debug" : "info" },
 }));
+envFiles[0].variables.DEMO_TOKEN = 'example-only';
+envFiles[1].variables.DEMO_TOKEN = '';
+const packages:{dependencies:Record<string,string>;devDependencies:Record<string,string>}={
+      dependencies: {react:"19.2.6", express:"5.1.0", pg:"8.16.0", redis:"5.8.0", zod:"4.1.0"},
+      devDependencies: {vite:"8.0.0", typescript:"6.0.2", vitest:"4.0.0", eslint:"10.0.0", tsx:"4.20.0"},
+    };
+let operation:{running:boolean;success:boolean;logs:string[]}|undefined;
+function capture(path:string,body:unknown,receivedAt:string){
+  return {id:crypto.randomUUID(),method:"POST",path,body,receivedAt,query:{},headers:{"content-type":"application/json"}};
+}
+const inbox = [
+  capture('/payments',{event:'payment.confirmed',orderId:1042},hoursAgo(1)),
+  capture('/dispatch',{event:'order.shipped',orderId:1040},hoursAgo(2)),
+  capture('/inventory',{event:'stock.low',productId:3,remaining:3},hoursAgo(4))
+];
 const logs: Record<string, string[]> = {
   dev: ["Vite listo · Tienda", "Actualizado src/catalog.ts", "Catálogo cargado · 8 productos"],
   api: ["GET /products 200 · 18 ms", "POST /orders/1042/payment 200 · 91 ms", "GET /orders/1041 200 · 12 ms"],
@@ -113,8 +128,26 @@ export async function demoRequest(input: RequestInfo | URL, init?: RequestInit) 
   if (init?.method && init.method !== "GET") {
     if (path === "env" && body.variables) {
       const file = envFiles.find(item => item.fileName === body.fileName);
-      if (!file) return denied();
-      file.variables = body.variables;
+      if (body.create && !file) envFiles.push({fileName:body.fileName,filePath:'/demo/store/'+body.fileName,variables:{}});
+      else if(file && !body.create) file.variables=body.variables;
+      else return denied();
+    } else if(path==="webhooks/trigger"){
+      const entry=capture('/orders',body.payload,new Date().toISOString());
+      inbox.unshift(entry);
+      inbox.length=Math.min(50,inbox.length);
+      return json({status:202,statusText:"Accepted",latencyMs:32,headers:entry.headers,body:{received:true,requestId:entry.id}});
+    } else if(path==="webhooks/clear"){
+      inbox.length=0;
+    } else if(path==="dependencies/install" || path==="dependencies/uninstall"){
+      const match=/^((?:@[\w.-]+\/)?[\w.-]+)(?:@([\w.+~-]+))?$/.exec(body.packageName);
+      if(!match || match[1]==='__proto__')return denied();
+      const [,name,version]=match;
+      delete packages.dependencies[name];
+      delete packages.devDependencies[name];
+      const install=path==="dependencies/install";
+      if(install)packages[body.isDev?"devDependencies":"dependencies"][name]=version||"latest";
+      operation={running:false,success:true,logs:["Simulation only",(install?"Added ":"Removed ")+name]};
+
     } else if (path === "db/migrations/apply") {
       const row = migrations.find(item => item.id === body.migrationId);
       if (!row || !Object.hasOwn(row.environments,body.environment)) return denied();
@@ -182,10 +215,17 @@ export async function demoRequest(input: RequestInfo | URL, init?: RequestInit) 
     case "scripts/all/logs": return json({logs: scripts.filter(item => item.running)
       .flatMap(item => logs[item.name].map(text => ({scriptName: item.name, text})))});
     case "env": return json(envFiles);
-    case "dependencies": return json({
-      dependencies: {react:"19.2.6", express:"5.1.0", pg:"8.16.0", redis:"5.8.0", zod:"4.1.0"},
-      devDependencies: {vite:"8.0.0", typescript:"6.0.2", vitest:"4.0.0", eslint:"10.0.0", tsx:"4.20.0"},
-    });
+    case "dependencies": return json({...packages,operation});
+    case "webhooks/received": return json({webhooks:inbox});
+    case "env/audit": {
+      const keys = new Set(envFiles.flatMap(file=>Object.keys(file.variables)));
+      const parityMismatches = [...keys].map(key=>({key,missingIn:envFiles.filter(f=>!Object.hasOwn(f.variables,key)).map(f=>f.fileName)})).filter(x=>x.missingIn.length);
+      return json({gitIgnored:true,parityMismatches});
+    }
+    case "env/scanner": {
+      const alerts=envFiles.flatMap(f=>Object.entries(f.variables).filter(([,v])=>!v).map(([key])=>({key,file:f.fileName,message:"Empty value",type:"warning"})));
+      return json({alerts,score:alerts.length?85:100,grade:alerts.length?"B":"A"});
+    }
     case "docker/containers": return json({containers});
   }
   if (path.startsWith("db/tables/")) return json(Object.keys(tables));

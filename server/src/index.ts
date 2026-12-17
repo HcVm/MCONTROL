@@ -457,7 +457,7 @@ app.get('/api/projects/:id/db/migrations', async (req, res) => {
     const project = getProject(req.params.id);
     const localMigrations = scanMigrationsDirectory(project.migrationsPath);
     
-    const environmentsStatus: Record<string, any[]> = {};
+    const environmentsStatus: Record<string, any[] | null> = {};
 
     // Get applied migrations from each environment database
     for (const [envName, envConfig] of Object.entries(project.environments)) {
@@ -468,11 +468,11 @@ app.get('/api/projects/:id/db/migrations', async (req, res) => {
           const applied = await driver.getAppliedMigrations();
           environmentsStatus[envName] = applied;
         } else {
-          environmentsStatus[envName] = [];
+          environmentsStatus[envName] = null;
         }
       } catch (err) {
         console.error(`Failed to get migrations for environment ${envName}:`, err);
-        environmentsStatus[envName] = [];
+        environmentsStatus[envName] = null;
       } finally {
         await driver.disconnect();
       }
@@ -480,10 +480,14 @@ app.get('/api/projects/:id/db/migrations', async (req, res) => {
 
     // Merge status information: for each local migration, check its status in all environments
     const migrationMatrix = localMigrations.map(local => {
-      const envs: Record<string, { status: 'applied' | 'pending' | 'failed'; appliedAt?: Date }> = {};
+      const envs: Record<string, { status: 'applied' | 'pending' | 'failed' | 'unavailable'; appliedAt?: Date }> = {};
       
       for (const envName of Object.keys(project.environments)) {
-        const appliedList = environmentsStatus[envName] || [];
+        const appliedList = environmentsStatus[envName];
+        if (!appliedList) {
+          envs[envName] = {status:'unavailable'};
+          continue;
+        }
         const matched = appliedList.find(a => a.id === local.id);
         
         if (matched) {
@@ -769,7 +773,20 @@ app.post('/api/projects/:id/env', (req, res) => {
     if (!fileName || !variables) {
       return res.status(400).json({ error: 'fileName and variables are required' });
     }
+    if (typeof fileName !== 'string' || !/^\.env[\w.-]*$/.test(fileName) ||
+        typeof variables !== 'object' || Array.isArray(variables) ||
+        Object.entries(variables).some(([k,v]) => !/^[\w.-]+$/.test(k) || typeof v !== 'string' || /[\r\n]/.test(v))) {
+      return res.status(400).json({error:'Invalid environment file name or variable.'});
+    }
     const targetPath = path.join(project.gitRepoPath, fileName);
+    if (fs.existsSync(targetPath) && !fs.lstatSync(targetPath).isFile()) {
+      return res.status(400).json({error:'Select a regular environment file.'});
+    }
+    if ((req.body.create && fs.existsSync(targetPath)) ||
+        (req.body.previous && (!fs.existsSync(targetPath) ||
+          JSON.stringify(readEnvVariables(targetPath)) !== JSON.stringify(req.body.previous)))) {
+      return res.status(409).json({error:'File changed on disk. Review your changes and refresh before saving.'});
+    }
     // Path traversal validation
     const resolved = path.resolve(targetPath);
     if (!resolved.startsWith(path.resolve(project.gitRepoPath))) {
@@ -1408,12 +1425,14 @@ app.delete('/api/projects/:id/db/delete/:env', async (req, res) => {
 app.get('/api/projects/:id/dependencies', (req, res) => {
   try {
     const project = getProject(req.params.id);
+    const operation = ProcessManager.getInstance().packageStatus(Number(req.params.id));
     const packageJsonPath = path.join(project.gitRepoPath, 'package.json');
     if (!fs.existsSync(packageJsonPath)) {
-      return res.json({ dependencies: {}, devDependencies: {} });
+      return res.json({ operation, dependencies: {}, devDependencies: {} });
     }
     const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
     res.json({
+      operation,
       dependencies: packageJson.dependencies || {},
       devDependencies: packageJson.devDependencies || {}
     });
@@ -1427,7 +1446,9 @@ app.post('/api/projects/:id/dependencies/install', (req, res) => {
     const idx = parseInt(req.params.id, 10);
     const project = getProject(req.params.id);
     const { packageName, isDev } = req.body;
-    if (!packageName) return res.status(400).json({ error: 'Package name is required' });
+    if (typeof packageName !== 'string' || !/^(?:@[a-zA-Z0-9_][\w.-]*\/)?[a-zA-Z0-9_][\w.-]*(?:@[a-zA-Z0-9~^*][\w.+~-]*)?$/.test(packageName)) {
+      return res.status(400).json({ error: 'Use one package name with an optional version or tag.' });
+    }
 
     let pmCmd = 'npm install';
     if (fs.existsSync(path.join(project.gitRepoPath, 'pnpm-lock.yaml'))) {
@@ -1435,7 +1456,7 @@ app.post('/api/projects/:id/dependencies/install', (req, res) => {
     } else if (fs.existsSync(path.join(project.gitRepoPath, 'yarn.lock'))) {
       pmCmd = 'yarn add';
     }
-    const fullCmd = `${pmCmd} ${isDev ? '-D' : ''} ${packageName}`;
+    const fullCmd = `${pmCmd} ${isDev ? '-D' : ''} '${packageName}'`;
 
     const pm = ProcessManager.getInstance();
     pm.runScript(idx, project.gitRepoPath, 'dependency-install', fullCmd);
@@ -1450,7 +1471,9 @@ app.post('/api/projects/:id/dependencies/uninstall', (req, res) => {
     const idx = parseInt(req.params.id, 10);
     const project = getProject(req.params.id);
     const { packageName } = req.body;
-    if (!packageName) return res.status(400).json({ error: 'Package name is required' });
+    if (typeof packageName !== 'string' || !/^(?:@[a-zA-Z0-9_][\w.-]*\/)?[a-zA-Z0-9_][\w.-]*(?:@[a-zA-Z0-9~^*][\w.+~-]*)?$/.test(packageName)) {
+      return res.status(400).json({ error: 'Use one package name with an optional version or tag.' });
+    }
 
     let pmCmd = 'npm uninstall';
     if (fs.existsSync(path.join(project.gitRepoPath, 'pnpm-lock.yaml'))) {
@@ -1458,7 +1481,7 @@ app.post('/api/projects/:id/dependencies/uninstall', (req, res) => {
     } else if (fs.existsSync(path.join(project.gitRepoPath, 'yarn.lock'))) {
       pmCmd = 'yarn remove';
     }
-    const fullCmd = `${pmCmd} ${packageName}`;
+    const fullCmd = `${pmCmd} '${packageName}'`;
 
     const pm = ProcessManager.getInstance();
     pm.runScript(idx, project.gitRepoPath, 'dependency-install', fullCmd);
@@ -1657,7 +1680,8 @@ app.post('/api/projects/:id/webhooks/trigger', async (req, res) => {
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload || {})
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify(payload === undefined ? {} : payload)
       });
       const latencyMs = Date.now() - startTime;
       const text = await response.text();
