@@ -22,7 +22,7 @@ export const ScriptRunner: React.FC<ScriptRunnerProps> = ({ projectIndex }) => {
   const [commandHistory, setCommandHistory] = useState<string[]>([]);
 
   useEffect(() => {
-    const history = localStorage.getItem(`history_${projectIndex}`);
+    const history = (import.meta.env.VITE_DEMO === '1' ? sessionStorage : localStorage).getItem(`history_${projectIndex}`);
     if (history) {
       setCommandHistory(JSON.parse(history));
     } else {
@@ -45,7 +45,7 @@ export const ScriptRunner: React.FC<ScriptRunnerProps> = ({ projectIndex }) => {
         const data = await res.json();
         const newHistory = [cmd, ...commandHistory.filter(c => c !== cmd)].slice(0, 5);
         setCommandHistory(newHistory);
-        localStorage.setItem(`history_${projectIndex}`, JSON.stringify(newHistory));
+        (import.meta.env.VITE_DEMO === '1' ? sessionStorage : localStorage).setItem(`history_${projectIndex}`, JSON.stringify(newHistory));
         setCustomCommand('');
         
         setActiveScriptName(data.scriptName);

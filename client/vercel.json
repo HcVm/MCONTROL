@@ -1,0 +1,17 @@
+{
+  "framework": "vite",
+  "build": {
+    "env": {
+      "VITE_DEMO": "1"
+    }
+  },
+  "env": {
+    "VITE_DEMO": "1"
+  },
+  "git": {
+    "deploymentEnabled": {
+      "codex/portfolio-demo": false
+    }
+  },
+  "buildCommand": "npx vite build"
+}

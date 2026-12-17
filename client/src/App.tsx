@@ -14,8 +14,11 @@ import { WebhookDispatcher } from './components/WebhookDispatcher';
 import { UnifiedLogsStreamer } from './components/UnifiedLogsStreamer';
 import { BlueprintManual } from './components/BlueprintManual';
 
+import { demoRequest } from './demo';
+
 const originalFetch = window.fetch;
 window.fetch = async (input, init) => {
+  if (import.meta.env.VITE_DEMO === '1') return demoRequest(input, init);
   const token = localStorage.getItem('mc_access_token') || '';
   const newInit = { ...init } as any;
   newInit.headers = {
