@@ -24,7 +24,7 @@ window.fetch = async (input, init) => {
   const token = localStorage.getItem('mc_access_token');
   if (token) headers.set('Authorization', 'Bearer ' + token);
   const response = await originalFetch(input, { ...init, headers });
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401 || response.headers.get('X-Mcontrol-Auth') === 'required') {
     window.dispatchEvent(new Event('mc_unauthorized'));
   }
   return response;
@@ -56,6 +56,7 @@ function App() {
   const [commitLogs, setCommitLogs] = useState<any[]>([]);
   const [gitLoading, setGitLoading] = useState(false);
   
+  const [addMode, setAddMode] = useState(0);
   const [envDirty, setEnvDirty] = useState(false);
   const canLeave = () => !envDirty || window.confirm('Leave Env Editor with unsaved changes or a pending save?');
 
@@ -345,11 +346,17 @@ function App() {
         body: JSON.stringify(projectData)
       });
       if (res.ok) {
-        await fetchProjects();
-        setActiveProjectIndex(projects.length); // switch to new project
+        const configs = await res.json();
+        setProjects(configs);
+        setActiveProjectIndex(configs.length-1);
+        setConnection('online');
+        setActiveTab('environments');
+      } else {
+        throw new Error((await res.json()).error || 'Could not register project');
       }
     } catch (err) {
-      alert('Network error registering project');
+      if (err instanceof Error) throw err;
+      throw new Error('Network error registering project');
     }
   };
 
@@ -369,7 +376,7 @@ function App() {
         throw new Error(data.error);
       }
     } catch (err: any) {
-      alert(`Cloning failed: ${err.message}`);
+
       throw err;
     }
   };
@@ -483,8 +490,8 @@ function App() {
         activeProjectIndex={activeProjectIndex}
         setActiveProjectIndex={i=>{if (i!==activeProjectIndex && canLeave()) setActiveProjectIndex(i)}}
         activeTab={activeTab}
-        setActiveTab={tab=>{if(tab!==activeTab && canLeave()) setActiveTab(tab)}}
-        onAddProjectClick={() => {if(canLeave()) setActiveTab('settings')}}
+        setActiveTab={tab=>{if(tab!==activeTab && canLeave()){setAddMode(0);setActiveTab(tab)}}}
+        onAddProjectClick={() => {if(canLeave()){setAddMode(n=>n+1);setActiveTab('settings')}}}
       />
 
       <main className="workspace" key={activeTab + ':' + activeProjectIndex}>
@@ -579,6 +586,9 @@ function App() {
 
         {activeTab === 'settings' && (
           <ProjectSettings
+            key={addMode}
+            startAdding={addMode>0}
+            projectIndex={activeProjectIndex}
             project={activeProject}
             onAddProject={handleRegisterProject}
             onCloneProject={handleCloneProject}
@@ -592,7 +602,7 @@ function App() {
         )}
 
         {activeTab === 'blueprint' && (
-          <BlueprintManual />
+          <BlueprintManual navigate={tab=>{setAddMode(0);setActiveTab(tab)}} />
         )}
         </>}
       </main>
@@ -628,7 +638,7 @@ function App() {
       {showLoginModal && (
         <div style={styles.modalOverlay}>
           <div className="glass-panel" style={{ padding: '32px', width: '360px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '20px', alignItems: 'center' }}>
-            <h3 style={{ ...styles.modalTitle, margin: 0 }}>Mission Control Locked</h3>
+            <h3 style={{ ...styles.modalTitle, margin: 0 }}>MCONTROL locked</h3>
             <p style={{ fontSize: '13px', color: 'var(--color-smoke)', margin: 0 }}>
               This server is running in secure remote access mode. Please enter the Bearer Access Token to unlock this cockpit.
             </p>

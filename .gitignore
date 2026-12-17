@@ -9,3 +9,7 @@ client/dist/
 server/node_modules/
 server/dist/
 *.log
+
+/server_config.json
+.env.*
+!.env.example

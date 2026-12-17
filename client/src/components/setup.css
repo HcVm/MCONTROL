@@ -1,0 +1,75 @@
+.setup fieldset,
+.setup-fields {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.setup .setup-fields,
+.setup .op-panel fieldset {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+.setup label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+.ops .setup label input,
+.ops .setup label select,
+.ops .setup-fields > input {
+  width: 100%;
+  color: #eeeff8;
+  font-size: 14px;
+  min-height: 42px;
+}
+.setup .op-line code {
+  flex-basis: 100%;
+  color: var(--focus);
+}
+.setup .op-line svg {
+  color: var(--focus);
+}
+.setup .op-panel button.primary {
+  background: var(--focus);
+  color: #11121a;
+  min-height: 42px;
+  font-weight: 600;
+  width: 100%;
+}
+.setup .op-panel button.primary:hover {
+  background: #d0cbff;
+  color: #11121a;
+}
+.setup details + details,
+.setup .setup-fields + .setup-fields {
+  border-top: 1px solid var(--line);
+}
+.setup details[open] summary {
+  background: #282641;
+  color: #efefff;
+}
+.setup .op-panel p[role='status'] {
+  color: var(--mint);
+}
+.setup kbd {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--focus);
+}
+.setup .op-panel p {
+  margin-block: 14px;
+}
+.setup .op-panel pre {
+  line-height: 2;
+}
+@container (max-width:740px) {
+  .setup .setup-fields,
+  .setup .op-panel fieldset {
+    padding: 14px;
+  }
+}

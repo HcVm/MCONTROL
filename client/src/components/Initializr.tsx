@@ -1,377 +1,180 @@
-import React, { useState } from 'react';
-
-interface InitializrProps {
-  onProjectGenerated: () => Promise<void>;
-}
-
-type LanguageType = 'typescript' | 'python' | 'go' | 'rust' | 'csharp' | 'java' | 'ruby';
-type TemplateType = 'react' | 'express' | 'next' | 'nest' | 'vue' | 'fastapi' | 'django' | 'flask' | 'fiber' | 'gin' | 'axum' | 'actix' | 'dotnet' | 'springboot' | 'rails';
-
-export const Initializr: React.FC<InitializrProps> = ({ onProjectGenerated }) => {
-  const [projectName, setProjectName] = useState('');
-  const [outputPath, setOutputPath] = useState('');
-  const [language, setLanguage] = useState<LanguageType>('typescript');
-  const [template, setTemplate] = useState<TemplateType>('react');
-  const [dbType, setDbType] = useState<'postgres' | 'mysql' | 'mongodb' | 'sqlite'>('postgres');
-  const [autoInitGit, setAutoInitGit] = useState(true);
-  const [gitBranchFormat, setGitBranchFormat] = useState<'single' | 'triple'>('single');
-
-  const [generating, setGenerating] = useState(false);
-  const [consoleLog, setConsoleLog] = useState<string[]>([]);
-  const [successMsg, setSuccessMsg] = useState('');
-
-  // Handle template options matching selected language
-  const handleLangChange = (lang: LanguageType) => {
-    setLanguage(lang);
-    if (lang === 'typescript') setTemplate('react');
-    else if (lang === 'python') setTemplate('fastapi');
-    else if (lang === 'go') setTemplate('fiber');
-    else if (lang === 'rust') setTemplate('axum');
-    else if (lang === 'csharp') setTemplate('dotnet');
-    else if (lang === 'java') setTemplate('springboot');
-    else if (lang === 'ruby') setTemplate('rails');
-  };
-
-  const handleGenerate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!projectName || !outputPath) return;
-
-    setGenerating(true);
-    setSuccessMsg('');
-    setConsoleLog([`Initializing scaffolder engine for project: ${projectName}...`]);
-
+import { useState } from 'react';
+import { FolderTree, GitBranch, FileCode2, Database } from 'lucide-react';
+import { Page } from './operations';
+import { demo, message, request } from './operationsApi';
+import './setup.css';
+const languages: Record<string, [string, Record<string, string>, string]> = {
+  typescript: [
+    'TypeScript',
+    { react: 'React + Vite', vue: 'Vue + Vite', express: 'Express', next: 'Next.js', nest: 'NestJS' },
+    'package.json',
+  ],
+  python: ['Python', { fastapi: 'FastAPI', django: 'Django', flask: 'Flask' }, 'requirements.txt'],
+  go: ['Go', { fiber: 'Fiber', gin: 'Gin' }, 'go.mod'],
+  rust: ['Rust', { axum: 'Axum', actix: 'Actix Web' }, 'Cargo.toml'],
+  csharp: ['C#', { dotnet: '.NET Web API' }, 'Project file'],
+  java: ['Java', { springboot: 'Spring Boot' }, 'pom.xml'],
+  ruby: ['Ruby', { rails: 'Rails' }, 'Gemfile'],
+};
+export function Initializr({ onProjectGenerated }: { onProjectGenerated: () => Promise<void> }) {
+  const [name, setName] = useState(demo ? 'store-api' : '');
+  const [path, setPath] = useState('');
+  const [language, lang] = useState('typescript');
+  const [template, choose] = useState('react');
+  const [dbType, db] = useState('postgres');
+  const [git, setGit] = useState('single');
+  const [busy, setBusy] = useState(false);
+  const [issue, setIssue] = useState('');
+  const [done, setDone] = useState('');
+  const [title, templates, file] = languages[language];
+  const manifest = language === 'csharp' ? (name || 'project') + '.csproj' : file;
+  const outputPath = demo ? '/demo/' + name : path.trim();
+  async function submit() {
+    if (busy) return;
+    setBusy(true);
+    setIssue('');
+    setDone('');
     try {
-      setTimeout(() => {
-        setConsoleLog(prev => [...prev, `Resolving target directory: ${outputPath}`]);
-      }, 300);
-
-      setTimeout(() => {
-        setConsoleLog(prev => [...prev, `Writing dependency manifests for Language: ${language} ...`]);
-      }, 700);
-
-      setTimeout(() => {
-        setConsoleLog(prev => [...prev, `Injecting Starter migrations inside local database folders...`]);
-      }, 1000);
-
-      const res = await fetch('http://localhost:5000/api/initializr/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          projectName,
-          outputPath,
-          language,
-          template,
-          dbType,
-          autoInitGit,
-          gitBranchFormat
-        })
-      });
-
-      const data = await res.json();
-
-      if (res.ok) {
-        setTimeout(async () => {
-          setConsoleLog(prev => [...prev, `Auto-initializing Git repository...`, `Scaffolding completed!`, `Registering target: ${projectName} inside Mission Control...`]);
-          setSuccessMsg(`Project ${projectName} generated and tracked successfully!`);
-          setGenerating(false);
-          await onProjectGenerated();
-        }, 1500);
-      } else {
-        setConsoleLog(prev => [...prev, `Error: ${data.error || 'Failed to generate project'}`]);
-        setGenerating(false);
+      if (demo) {
+        setDone('Preview ready. No files were written.');
+        return;
       }
-    } catch (err) {
-      setConsoleLog(prev => [...prev, `Network error connecting to generator service.`]);
-      setGenerating(false);
+      if (!confirm('Generate ' + name + ' in ' + outputPath + ' and register it in MCONTROL?')) return;
+      const data = await request<{ warning?: string }>('http://localhost:5000/api/initializr/generate', {
+        projectName: name,
+        outputPath,
+        language,
+        template,
+        dbType,
+        autoInitGit: git !== 'none',
+        gitBranchFormat: git === 'none' ? 'single' : git,
+      });
+      setDone(name + ' registered. ' + (data.warning || 'Select it from the project menu.'));
+      await onProjectGenerated();
+    } catch (e) {
+      setIssue(message(e));
+    } finally {
+      setBusy(false);
     }
-  };
-
+  }
   return (
-    <div style={styles.container}>
-      <div style={styles.header}>
-        <div>
-          <h2 style={styles.title}>Dimension Initializr</h2>
-          <p style={styles.subtitle}>Bootstrap and scaffold new targets with database migrations and git auto-tracking</p>
-        </div>
-      </div>
-
-      <div style={styles.layout}>
-        {/* Scaffolder settings Form */}
-        <form onSubmit={handleGenerate} className="glass-panel" style={styles.form}>
-          <h3 style={styles.formTitle}>Target Blueprint</h3>
-
-          <div style={styles.formGroup}>
-            <label style={styles.label}>Project Name</label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. ecommerce-service"
-              value={projectName}
-              onChange={(e) => setProjectName(e.target.value)}
-              style={styles.input}
-              disabled={generating}
-            />
-          </div>
-
-          <div style={styles.formGroup}>
-            <label style={styles.label}>Output Folder Location (Absolute Local Path)</label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. D:\PROYECTS\ecommerce-service"
-              value={outputPath}
-              onChange={(e) => setOutputPath(e.target.value)}
-              style={styles.input}
-              disabled={generating}
-            />
-          </div>
-
-          <div style={styles.formRow}>
-            <div style={{ ...styles.formGroup, flex: 1 }}>
-              <label style={styles.label}>Language / Platform</label>
+    <Page title="Initializer" subtitle="New project" error={issue}>
+      <div className="op-split setup">
+        <form
+          className="op-panel"
+          onChange={() => {
+            setDone('');
+            setIssue('');
+          }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <fieldset disabled={busy}>
+            <label>
+              Project name
+              <input
+                required
+                maxLength={64}
+                value={name}
+                placeholder="store-api"
+                pattern="[a-zA-Z][a-zA-Z0-9_\-]*"
+                title="Start with a letter. Use letters, digits, underscores or hyphens."
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            {!demo && (
+              <label>
+                New or empty directory
+                <input
+                  required
+                  value={path}
+                  placeholder="Absolute path on the server"
+                  onChange={(e) => setPath(e.target.value)}
+                />
+              </label>
+            )}
+            <label>
+              Language
               <select
                 value={language}
-                onChange={(e) => handleLangChange(e.target.value as any)}
-                style={styles.select}
-                disabled={generating}
+                onChange={(e) => {
+                  lang(e.target.value);
+                  choose(Object.keys(languages[e.target.value][1])[0]);
+                }}
               >
-                <option value="typescript">TypeScript / Node.js</option>
-                <option value="python">Python</option>
-                <option value="go">Go (Golang)</option>
-                <option value="rust">Rust</option>
-                <option value="csharp">C# (.NET Core)</option>
-                <option value="java">Java</option>
-                <option value="ruby">Ruby</option>
+                {Object.entries(languages).map(([v, [t]]) => (
+                  <option key={v} value={v}>
+                    {t}
+                  </option>
+                ))}
               </select>
-            </div>
-
-            <div style={{ ...styles.formGroup, flex: 1 }}>
-              <label style={styles.label}>Template blueprint</label>
-              <select
-                value={template}
-                onChange={(e) => setTemplate(e.target.value as any)}
-                style={styles.select}
-                disabled={generating}
-              >
-                {language === 'typescript' && (
-                  <>
-                    <option value="react">Vite + React SPA</option>
-                    <option value="vue">Vite + Vue SPA</option>
-                    <option value="next">Next.js SSR App</option>
-                    <option value="nest">NestJS REST API</option>
-                    <option value="express">Express REST API</option>
-                  </>
-                )}
-                {language === 'python' && (
-                  <>
-                    <option value="fastapi">FastAPI Service</option>
-                    <option value="django">Django REST API</option>
-                    <option value="flask">Flask REST API</option>
-                  </>
-                )}
-                {language === 'go' && (
-                  <>
-                    <option value="fiber">Go Fiber REST Web</option>
-                    <option value="gin">Go Gin API</option>
-                  </>
-                )}
-                {language === 'rust' && (
-                  <>
-                    <option value="axum">Rust Axum API</option>
-                    <option value="actix">Rust Actix-web API</option>
-                  </>
-                )}
-                {language === 'csharp' && <option value="dotnet">.NET Web API</option>}
-                {language === 'java' && <option value="springboot">Spring Boot API</option>}
-                {language === 'ruby' && <option value="rails">Rails API Boilerplate</option>}
+            </label>
+            <label>
+              Template
+              <select value={template} onChange={(e) => choose(e.target.value)}>
+                {Object.entries(templates).map(([v, t]) => (
+                  <option key={v} value={v}>
+                    {t}
+                  </option>
+                ))}
               </select>
-            </div>
-          </div>
-
-          <div style={styles.formRow}>
-            <div style={{ ...styles.formGroup, flex: 1 }}>
-              <label style={styles.label}>Database Engine Setup</label>
-              <select
-                value={dbType}
-                onChange={(e) => setDbType(e.target.value as any)}
-                style={styles.select}
-                disabled={generating}
-              >
-                <option value="postgres">PostgreSQL / Supabase</option>
-                <option value="mysql">MySQL / MariaDB</option>
+            </label>
+            <label>
+              Database
+              <select value={dbType} onChange={(e) => db(e.target.value)}>
+                <option value="postgres">PostgreSQL</option>
+                <option value="mysql">MySQL</option>
                 <option value="mongodb">MongoDB</option>
-                <option value="sqlite">SQLite</option>
               </select>
-            </div>
-
-            <div style={{ ...styles.formGroup, flex: 1, justifyContent: 'flex-start' }}>
-              <label style={{ ...styles.label, display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', marginBottom: '8px' }}>
-                <input
-                  type="checkbox"
-                  checked={autoInitGit}
-                  onChange={(e) => setAutoInitGit(e.target.checked)}
-                  style={{ width: '16px', height: '16px' }}
-                  disabled={generating}
-                />
-                Auto Initialize Git Repo & Commit
-              </label>
-              {autoInitGit && (
-                <select
-                  value={gitBranchFormat}
-                  onChange={(e) => setGitBranchFormat(e.target.value as any)}
-                  style={styles.select}
-                  disabled={generating}
-                >
-                  <option value="single">Single main Branch</option>
-                  <option value="triple">Professional 3-Branch Strategy (dev ➔ pre ➔ main)</option>
-                </select>
-              )}
-            </div>
-          </div>
-
-          <button type="submit" className="btn btn-primary" style={{ marginTop: '12px' }} disabled={generating}>
-            {generating ? 'Scaffolding Project...' : '🚀 Generate Project & Track'}
-          </button>
+            </label>
+            <label>
+              Git branches
+              <select value={git} onChange={(e) => setGit(e.target.value)}>
+                <option value="none">Skip Git</option>
+                <option value="single">main</option>
+                <option value="triple">dev → pre → main</option>
+              </select>
+            </label>
+            <button className="primary" disabled={busy || !name || !outputPath}>
+              {busy ? 'Generating…' : demo ? 'Preview project' : 'Generate project'}
+            </button>
+          </fieldset>
         </form>
-
-        {/* Real-time console logs display */}
-        <div className="glass-panel" style={styles.consoleContainer}>
-          <h3 style={styles.consoleTitle}>Initializr Logs</h3>
-          <div style={styles.consolePre}>
-            {consoleLog.length > 0 ? (
-              consoleLog.map((log, idx) => (
-                <div key={idx} style={styles.consoleLine}>
-                  <span style={{ color: 'var(--color-smoke)' }}>[{idx + 1}]</span> {log}
-                </div>
-              ))
-            ) : (
-              <span style={{ color: 'var(--color-smoke)' }}>Awaiting generation parameters...</span>
-            )}
-            
-            {successMsg && (
-              <div style={styles.successBlock}>
-                ✨ {successMsg}
-              </div>
-            )}
+        <section className="op-panel">
+          <h2>
+            {templates[template]} · {title}
+          </h2>
+          <div className="op-line">
+            <FolderTree />
+            {outputPath || 'Select a directory'}
           </div>
-        </div>
+          <div className="op-line">
+            <FileCode2 />
+            {manifest}
+          </div>
+          <div className="op-line">
+            <Database />
+            {dbType}
+          </div>
+          <div className="op-line">
+            <GitBranch />
+            {git === 'none' ? 'No repository' : git === 'single' ? 'main' : 'dev → pre → main'}
+          </div>
+          <pre>
+            {[
+              name || 'project',
+              '├── .gitignore',
+              '├── README.md',
+              '├── ' + manifest,
+              '└── supabase/migrations/',
+            ].join('\n')}
+          </pre>
+          {demo && <p>Explore the templates here. File generation is available on a local server.</p>}
+          {done && <p role="status">{done}</p>}
+        </section>
       </div>
-    </div>
+    </Page>
   );
-};
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    padding: '40px',
-    maxWidth: 'var(--page-max-width)',
-    margin: '0 auto',
-    fontFamily: 'var(--font-dm-sans)',
-  },
-  header: {
-    marginBottom: '40px',
-  },
-  title: {
-    fontSize: '2rem',
-    fontWeight: 500,
-    color: 'var(--color-paper)',
-    fontFamily: 'var(--font-geist)',
-  },
-  subtitle: {
-    color: 'var(--color-smoke)',
-    fontSize: '15px',
-    marginTop: '6px',
-  },
-  layout: {
-    display: 'grid',
-    gridTemplateColumns: 'var(--tool-columns, minmax(0, 1.2fr) minmax(0, 0.8fr))',
-    gap: '32px',
-  },
-  form: {
-    padding: '32px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '20px',
-    borderRadius: 'var(--radius-cards)',
-  },
-  formTitle: {
-    fontSize: '1.25rem',
-    fontWeight: 500,
-    fontFamily: 'var(--font-geist)',
-    color: 'var(--color-paper)',
-  },
-  formGroup: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-  },
-  formRow: {
-    display: 'flex',
-    gap: '20px',
-  },
-  label: {
-    fontSize: '13px',
-    fontWeight: 500,
-    color: 'var(--color-smoke)',
-  },
-  input: {
-    background: 'var(--color-void)',
-    border: '1px solid rgba(229, 229, 229, 0.08)',
-    borderRadius: 'var(--radius-inputs)',
-    color: 'var(--color-bone)',
-    padding: '12px 16px',
-    fontSize: '15px',
-    outline: 'none',
-    width: '100%',
-  },
-  select: {
-    background: 'var(--color-void)',
-    border: '1px solid rgba(229, 229, 229, 0.08)',
-    borderRadius: 'var(--radius-inputs)',
-    color: 'var(--color-bone)',
-    padding: '12px 16px',
-    fontSize: '15px',
-    outline: 'none',
-    cursor: 'pointer',
-    width: '100%',
-  },
-  consoleContainer: {
-    padding: '24px',
-    borderRadius: 'var(--radius-cards)',
-    display: 'flex',
-    flexDirection: 'column',
-    height: 'min-content',
-    minHeight: '400px',
-  },
-  consoleTitle: {
-    fontSize: '18px',
-    fontWeight: 500,
-    fontFamily: 'var(--font-geist)',
-    marginBottom: '16px',
-  },
-  consolePre: {
-    background: 'var(--color-void)',
-    border: '1px solid rgba(229, 229, 229, 0.06)',
-    borderRadius: '8px',
-    padding: '16px',
-    flexGrow: 1,
-    overflowY: 'auto',
-    fontFamily: 'var(--font-geist)',
-    fontSize: '14px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-  },
-  consoleLine: {
-    color: '#34d399', // terminal green
-    lineHeight: '1.4',
-  },
-  successBlock: {
-    marginTop: '16px',
-    padding: '12px',
-    background: 'rgba(52, 211, 153, 0.08)',
-    border: '1px solid rgba(52, 211, 153, 0.2)',
-    borderRadius: '8px',
-    color: '#34d399',
-    fontWeight: 500,
-  },
-};
+}

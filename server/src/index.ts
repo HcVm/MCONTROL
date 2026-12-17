@@ -1,7 +1,8 @@
+import {allowedOrigin,directLocal} from './access';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { loadConfig, saveConfig, ProjectConfig, maskToken, isMasked, validatePath } from './config';
+import { loadConfig, saveConfig, ProjectConfig, isMasked, validatePath } from './config';
 import { GitService } from './git/gitService';
 import { GitProviderClient } from './git/gitProviderClient';
 import { dispatchWebhook } from './webhooks/webhookDispatcher';
@@ -28,7 +29,6 @@ interface ServerConfig {
 }
 
 const SERVER_CONFIG_PATH = path.join(__dirname, '..', '..', 'server_config.json');
-let initialPlainToken = '';
 
 function loadServerConfig(): ServerConfig {
   if (fs.existsSync(SERVER_CONFIG_PATH)) {
@@ -50,7 +50,7 @@ function loadServerConfig(): ServerConfig {
   const hash = crypto.createHash('sha256').update(secureToken).digest('hex');
   const defaultConfig = { remoteAccessEnabled: false, remoteTokenHash: hash };
   saveServerConfig(defaultConfig);
-  initialPlainToken = secureToken;
+
   return defaultConfig;
 }
 
@@ -58,7 +58,12 @@ function saveServerConfig(config: ServerConfig): void {
   fs.writeFileSync(SERVER_CONFIG_PATH, JSON.stringify(config, null, 2), 'utf-8');
 }
 
-app.use(cors());
+app.use((req,res,next)=>{
+  if (!allowedOrigin(req.headers.origin)) return res.status(403).json({error:'Client origin not allowed'});
+  res.setHeader('Cache-Control','no-store');
+  next();
+});
+app.use(cors({origin:true,exposedHeaders:['X-Mcontrol-Auth']}));
 app.use(express.json());
 
 const failedAttempts = new Map<string, { count: number; blockedUntil: number }>();
@@ -76,12 +81,15 @@ app.use((req, res, next) => {
     return res.status(429).json({ error: `Too many failed remote attempts. IP blocked for ${minsLeft} more minutes.` });
   }
 
-  const isLocal = req.ip === '127.0.0.1' || req.ip === '::1' || req.ip === '::ffff:127.0.0.1' || req.hostname === 'localhost';
+  const isLocal = directLocal(req.socket.remoteAddress,req.headers);
   
   if (isLocal) {
     return next();
   }
 
+  if (/^\/api\/system\/(remote-config|tunnel)(?:\/|$)/i.test(req.path)) {
+    return res.status(403).json({error:'Manage remote access from the local server only'});
+  }
   const srvConfig = loadServerConfig();
   if (srvConfig.remoteAccessEnabled) {
     const authHeader = req.headers['authorization'];
@@ -106,6 +114,7 @@ app.use((req, res, next) => {
     }
     failedAttempts.set(clientIp, current);
     
+    res.setHeader('X-Mcontrol-Auth','required');
     return res.status(401).json({ error: 'Unauthorized: Invalid Remote Access Token' });
   }
 
@@ -130,12 +139,10 @@ app.get('/api/system/remote-config', (req, res) => {
       if (localIp !== '127.0.0.1') break;
     }
 
-    const tokenToReturn = initialPlainToken || '••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••';
-    initialPlainToken = ''; // Clear after sending once
 
     res.json({
       remoteAccessEnabled: srvConfig.remoteAccessEnabled,
-      remoteToken: tokenToReturn,
+
       localIp,
       port
     });
@@ -151,6 +158,12 @@ app.post('/api/system/remote-config', (req, res) => {
     let plainToken = '';
 
     if (remoteAccessEnabled !== undefined) {
+      if (remoteAccessEnabled === false) {
+        tunnelServer?.close();
+        tunnelServer=undefined;
+        const pm=ProcessManager.getInstance();
+        if(pm.getStatus(-1,['localtunnel'])[0]?.running) pm.stopScript(-1,'localtunnel');
+      }
       srvConfig.remoteAccessEnabled = !!remoteAccessEnabled;
     }
 
@@ -170,14 +183,34 @@ app.post('/api/system/remote-config', (req, res) => {
   }
 });
 
-app.post('/api/system/tunnel/start', (req, res) => {
+// Tunnel clients always enter through the remote authorization path.
+let tunnelServer: http.Server | undefined;
+app.post('/api/system/tunnel/start', async (req, res) => {
   try {
+    if (!loadServerConfig().remoteAccessEnabled) return res.status(403).json({error:'Enable remote access first'});
     const pm = ProcessManager.getInstance();
     const logs = pm.getLogs(-1, 'localtunnel');
     const isRunning = logs.length > 0 && !logs[0]?.includes('Process is not running') && !logs[logs.length - 1]?.includes('Process exited');
     
     if (!isRunning) {
-      pm.runScript(-1, path.resolve(__dirname), 'localtunnel', `npx localtunnel --port ${port}`);
+      if (tunnelServer && !tunnelServer.listening) return res.status(409).json({error:'Tunnel starting'});
+      if (!tunnelServer) {
+        const relay = http.createServer((request,response)=>{
+          request.headers.forwarded='mcontrol-tunnel';
+          app(request,response);
+        });
+        tunnelServer=relay;
+        await new Promise<void>((resolve,reject)=>{
+          relay.once('error',(error)=>{
+            if(tunnelServer===relay) tunnelServer=undefined;
+            reject(error);
+          });
+          relay.listen(0,'127.0.0.1',resolve);
+        });
+      }
+      const address=tunnelServer.address();
+      if(!address || typeof address==='string') throw new Error('Tunnel unavailable');
+      pm.runScript(-1,path.resolve(__dirname),'localtunnel','npx localtunnel --local-host 127.0.0.1 --port '+address.port);
     }
     res.json({ message: 'Localtunnel daemon starting...' });
   } catch (err: any) {
@@ -188,6 +221,8 @@ app.post('/api/system/tunnel/start', (req, res) => {
 app.post('/api/system/tunnel/stop', (req, res) => {
   try {
     const pm = ProcessManager.getInstance();
+    tunnelServer?.close();
+    tunnelServer = undefined;
     pm.stopScript(-1, 'localtunnel');
     res.json({ message: 'Localtunnel daemon stopped.' });
   } catch (err: any) {
@@ -233,7 +268,11 @@ function getProject(indexStr: string): ProjectConfig {
 function maskConfigs(configs: ProjectConfig[]): ProjectConfig[] {
   return configs.map(c => ({
     ...c,
-    gitToken: c.gitToken ? maskToken(c.gitToken) : undefined
+    gitToken: c.gitToken ? '********' : undefined,
+    environments: Object.fromEntries(Object.entries(c.environments).map(([name,env])=>[
+      name,{...env, db:{...env.db,connectionString:'[redacted]'}}
+    ])),
+    webhooks:c.webhooks?.map(hook=>({...hook,url:'[redacted]'}))
   }));
 }
 
@@ -286,6 +325,20 @@ app.put('/api/projects/:id', (req, res) => {
       updatedProject.gitToken = oldProject.gitToken;
     }
 
+    for(const [key,env] of Object.entries(updatedProject.environments)){
+      if(env.db.connectionString==='[redacted]'){
+        const old = oldProject.environments[key];
+        if(!old || old.db.type!==env.db.type) return res.status(400).json({error:'Provide a new connection string'});
+        env.db.connectionString=old.db.connectionString;
+      }
+    }
+    for(const hook of updatedProject.webhooks??[]){
+      if(hook.url==='[redacted]'){
+        const matches=oldProject.webhooks?.filter(h=>h.name===hook.name && h.triggerOn===hook.triggerOn);
+        if(matches?.length!==1) return res.status(400).json({error:'Provide a webhook URL'});
+        hook.url=matches[0].url;
+      }
+    }
     configs[index] = updatedProject;
     saveConfig(configs);
     res.json(maskConfigs(configs));
@@ -710,7 +763,8 @@ app.post('/api/initializr/generate', (req, res) => {
       return res.status(400).json({ error: 'Missing required scaffolding options' });
     }
 
-    scaffoldProject({
+    if(!['postgres','mysql','mongodb'].includes(dbType))return res.status(400).json({error:'Unsupported driver'});
+    const warning = scaffoldProject({
       projectName,
       outputPath,
       language,
@@ -735,7 +789,7 @@ app.post('/api/initializr/generate', (req, res) => {
       environments: {
         local: {
           name: 'local',
-          db: { type: dbType === 'sqlite' ? 'postgres' : dbType as any, connectionString },
+          db: { type: dbType, connectionString },
           apiUrl: 'http://localhost:8000'
         }
       }
@@ -744,7 +798,7 @@ app.post('/api/initializr/generate', (req, res) => {
     configs.push(newTarget);
     saveConfig(configs);
 
-    res.status(201).json({ message: 'Scaffolded and registered successfully', configs });
+    res.status(201).json({ message: 'Scaffolded and registered successfully', warning, configs:maskConfigs(configs) });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -942,6 +996,9 @@ app.post('/api/projects/clone', async (req, res) => {
       return res.status(400).json({ error: 'repoUrl, outputPath, and projectName are required' });
     }
 
+    if(typeof repoUrl!=='string'||!(/^(?:https?:\/\/|ssh:\/\/|git@)[^\s]+$/i.test(repoUrl))||!path.isAbsolute(outputPath)){
+      return res.status(400).json({error:'Use an HTTP(S) or SSH Git URL and an absolute destination path.'});
+    }
     const resolvedOutput = path.resolve(outputPath);
     
     // Create directory if not exists
@@ -966,7 +1023,7 @@ app.post('/api/projects/clone', async (req, res) => {
       environments: {
         local: {
           name: 'local',
-          db: { type: dbType || 'postgres', connectionString: 'postgresql://postgres:postgres@localhost:54322/postgres' },
+          db: { type: dbType || 'postgres', connectionString: dbType==='mysql'?'mysql://localhost:3306/db':dbType==='mongodb'?'mongodb://localhost:27017/db':'postgresql://postgres:postgres@localhost:54322/postgres' },
           apiUrl: 'http://localhost:8000'
         }
       }
