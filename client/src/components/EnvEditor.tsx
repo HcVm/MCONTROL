@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { useEffect, useState } from 'react';
 import { Eye, EyeOff, Trash2, Plus } from 'lucide-react';
 import { Page } from './operations';
@@ -32,22 +33,22 @@ function AuditView({
   return (
     <div className="op-split">
       <section className="op-panel">
-        <h2>Missing variables</h2>
+        <h2>{tr("Missing variables")}</h2>
         {audit.error && <p role="alert">{audit.error}</p>}
         {audit.data && (
           <>
             <p>
               {audit.data.gitIgnored
-                ? 'An .env ignore rule was found.'
-                : 'Review .gitignore for environment files.'}
+                ? tr('An .env ignore rule was found.')
+                : tr('Review .gitignore for environment files.')}
             </p>
-            {audit.data.parityMismatches.length === 0 && <p>All profiles have the same keys.</p>}
+            {audit.data.parityMismatches.length === 0 && <p>{tr("All profiles have the same keys.")}</p>}
             {audit.data.parityMismatches.map((m) => (
               <div className="op-line" key={m.key}>
                 <code>{m.key}</code>
                 {m.missingIn.map((file) => (
                   <button key={file} disabled={busy} onClick={() => add(m.key, file)}>
-                    Add empty key to {file}
+                    {tr("Add empty key to")} {file}
                   </button>
                 ))}
               </div>
@@ -56,20 +57,20 @@ function AuditView({
         )}
       </section>
       <section className="op-panel">
-        <h2>Configuration checks</h2>
+        <h2>{tr("Configuration checks")}</h2>
         {scan.error && <p role="alert">{scan.error}</p>}
         {scan.data && (
           <>
             <p>
-              {scan.data.score}/100 · Grade {scan.data.grade}
+              {scan.data.score}{tr("/100 · Grade")} {scan.data.grade}
             </p>
-            {scan.data.alerts.length === 0 && <p>No warnings from the scanner.</p>}
+            {scan.data.alerts.length === 0 && <p>{tr("No warnings from the scanner.")}</p>}
             {scan.data.alerts.map((a, i) => (
               <div className="op-line" key={i}>
                 <strong>
-                  {a.file} · {a.key} · {a.type}
+                  {a.file} · {a.key} · {tr(a.type)}
                 </strong>
-                <span>{a.message}</span>
+                <span>{tr(a.message)}</span>
               </div>
             ))}
           </>
@@ -145,17 +146,17 @@ export function EnvEditor({
     }
   }
   function create() {
-    const name = prompt('New environment file name', '.env.local')?.trim();
+    const name = prompt(tr('New environment file name'), '.env.local')?.trim();
     if (!name) return;
     if (!/^\.env(?:\.[\w.-]+)?$/.test(name) || data.some((f) => f.fileName === name))
-      return report('Choose a new .env file name.');
+      return report(tr('Choose a new .env file name.'));
     write(name, {}, true);
   }
   const busy = saving || loading;
   return (
     <Page
-      title="Env Editor"
-      subtitle={data.length + ' profiles'}
+      title={tr("Env Editor")}
+      subtitle={data.length + tr(' profiles')}
       error={issue || error}
       busy={busy || dirty}
       refresh={() => {
@@ -166,26 +167,26 @@ export function EnvEditor({
       actions={
         <button className="btn btn-secondary" disabled={busy || dirty || !!error} onClick={create}>
           <Plus size={15} />
-          New file
+          {tr("New file")}
         </button>
       }
     >
       <nav className="tool-tabs">
         <button aria-pressed={!audit} onClick={() => check(false)}>
-          Variables
+          {tr("Variables")}
         </button>
         <button aria-pressed={audit} disabled={dirty || busy || !!error} onClick={() => check(true)}>
-          Audit
+          {tr("Audit")}
         </button>
       </nav>
-      {demo && <p>Use sample values only. Changes reset on reload.</p>}
+      {demo && <p>{tr("Use sample values only. Changes reset on reload.")}</p>}
       {audit ? (
         <AuditView
           url={url}
           busy={busy}
           add={(key, name) => {
             const f = data.find((x) => x.fileName === name);
-            if (f && !Object.hasOwn(f.variables, key) && confirm('Add an empty ' + key + ' to ' + name + '?'))
+            if (f && !Object.hasOwn(f.variables, key) && confirm(tr('Add an empty ') + key + tr(' to ') + name + '?'))
               write(name, { ...f.variables, [key]: '' });
           }}
         />
@@ -193,11 +194,11 @@ export function EnvEditor({
         <>
           <div className="op-bar">
             <select
-              aria-label="Profile"
+              aria-label={tr("Profile")}
               disabled={busy}
               value={file.fileName}
               onChange={(e) => {
-                if (!dirty || confirm('Discard unsaved changes?')) {
+                if (!dirty || confirm(tr('Discard unsaved changes?'))) {
                   reset();
                   select(e.target.value);
                 }
@@ -209,22 +210,22 @@ export function EnvEditor({
             </select>
             <input
               type="search"
-              placeholder="Find keys"
+              placeholder={tr("Find keys")}
               value={search}
               onChange={(e) => find(e.target.value)}
             />
             <button disabled={busy || !dirty} onClick={reset}>
-              Discard
+              {tr("Discard")}
             </button>
             <button
               className="primary"
               disabled={busy || !!error || !changes.length || !!newKey || !!newValue}
               onClick={() => {
-                if (confirm('Save ' + changes.join(', ') + ' to ' + file.fileName + '?'))
+                if (confirm(tr('Save ') + changes.join(', ') + tr(' to ') + file.fileName + '?'))
                   write(file.fileName, vars);
               }}
             >
-              {saving ? 'Saving…' : 'Save changes (' + changes.length + ')'}
+              {saving ? tr('Saving…') : tr('Save changes (') + changes.length + ')'}
             </button>
           </div>
           <section className="op-panel">
@@ -241,7 +242,7 @@ export function EnvEditor({
                 />
                 {sensitive(k) && (
                   <button
-                    aria-label={(revealed.includes(k) ? 'Hide ' : 'Reveal ') + k}
+                    aria-label={(revealed.includes(k) ? tr('Hide ') : tr('Reveal ')) + k}
                     onClick={() =>
                       reveal(revealed.includes(k) ? revealed.filter((x) => x !== k) : [...revealed, k])
                     }
@@ -251,7 +252,7 @@ export function EnvEditor({
                 )}
                 <button
                   disabled={busy}
-                  aria-label={'Remove ' + k}
+                  aria-label={tr('Remove ') + k}
                   onClick={() => {
                     const next = { ...vars };
                     delete next[k];
@@ -262,7 +263,7 @@ export function EnvEditor({
                 </button>
               </div>
             ))}
-            {!keys.length && <p>No matching keys.</p>}
+            {!keys.length && <p>{tr("No matching keys.")}</p>}
           </section>
           <form
             className="op-bar"
@@ -270,7 +271,7 @@ export function EnvEditor({
               e.preventDefault();
               const k = newKey.trim();
               if (!/^[A-Za-z_][\w.-]*$/.test(k) || Object.hasOwn(vars, k) || k === '__proto__')
-                return report('Use a valid, unique variable name.');
+                return report(tr('Use a valid, unique variable name.'));
               setDraft({ ...vars, [k]: newValue });
               find('');
               keyChange('');
@@ -280,21 +281,21 @@ export function EnvEditor({
           >
             <input
               required
-              placeholder="New key"
+              placeholder={tr("New key")}
               value={newKey}
               onChange={(e) => keyChange(e.target.value)}
             />
             <input
-              placeholder="Value"
+              placeholder={tr("Value")}
               type={sensitive(newKey) ? 'password' : 'text'}
               value={newValue}
               onChange={(e) => valueChange(e.target.value)}
             />
-            <button disabled={busy || !newKey.trim()}>Add variable</button>
+            <button disabled={busy || !newKey.trim()}>{tr("Add variable")}</button>
           </form>
         </>
       ) : (
-        <p>{loading ? 'Loading profiles…' : 'No profiles loaded.'}</p>
+        <p>{loading ? tr('Loading profiles…') : tr('No profiles loaded.')}</p>
       )}
     </Page>
   );

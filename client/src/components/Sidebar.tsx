@@ -1,3 +1,4 @@
+import { tr, matchesText, setLanguage, useLanguage } from '../language';
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity, BookOpen, Box, Cable, Check, ChevronDown, Database, GitBranch, Layers,
@@ -37,12 +38,13 @@ const groups: { title: string; items: [string, string, LucideIcon][] }[] = [
 ];
 
 export function Sidebar({ projects, activeProjectIndex, setActiveProjectIndex, activeTab, setActiveTab, onAddProjectClick }: SidebarProps) {
+  const language = useLanguage();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const items = groups.flatMap(group => group.items);
-  const matches = items.filter(([, label]) => label.toLowerCase().includes(filter.trim().toLowerCase()));
+  const matches = items.filter(([, label]) => matchesText(tr(label),filter) || matchesText(label,filter));
   const active = items.find(([id]) => id === activeTab);
 
   useEffect(() => {
@@ -79,51 +81,55 @@ export function Sidebar({ projects, activeProjectIndex, setActiveProjectIndex, a
         </button>
         <button ref={toggle} className="mobile-toggle" aria-expanded={open} aria-controls="workspace-menu"
           onClick={() => setOpen(!open)}>
-          {active?.[1]} {open ? <X size={18} /> : <Menu size={18} />}
+          {active && tr(active[1])} {open ? <X size={18} /> : <Menu size={18} />}
         </button>
       </div>
       <div id="workspace-menu" className={open ? 'workspace-menu open' : 'workspace-menu'}>
         <div className="project-switch">
           <label>
             <Box size={17} />
-            <select aria-label="Active project" value={activeProjectIndex} disabled={!projects.length}
+            <select aria-label={tr("Active project")} value={activeProjectIndex} disabled={!projects.length}
               onChange={e => setActiveProjectIndex(Number(e.target.value))}>
-              {!projects.length && <option>No project</option>}
+              {!projects.length && <option>{tr("No project")}</option>}
               {projects.map((project, index) => <option key={index} value={index}>{project.projectName}</option>)}
             </select>
             <ChevronDown size={14} />
           </label>
-          <button title="Add project" aria-label="Add project" onClick={() => {
+          <button title={tr("Add project")} aria-label={tr("Add project")} onClick={() => {
             setOpen(false);
             onAddProjectClick();
           }}><Plus size={17} /></button>
         </div>
+        <div className="language-switch" role="group" aria-label={tr('Language selector')}>
+          <button type="button" lang="en" aria-pressed={language==='en'} onClick={()=>setLanguage('en')}>English</button>
+          <button type="button" lang="es" aria-pressed={language==='es'} onClick={()=>setLanguage('es')}>Español</button>
+        </div>
         <label className="nav-search">
           <Search size={15} />
-          <input ref={search} type="search" placeholder="Find a tool" aria-label="Find a tool" value={filter}
+          <input ref={search} type="search" placeholder={tr("Search tools")} aria-label={tr("Find a tool")} value={filter}
             onChange={e => setFilter(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && matches.length) choose(matches[0][0]); }} />
           {!filter && <kbd>Ctrl K</kbd>}
         </label>
-        <nav aria-label="Workspace tools">
+        <nav aria-label={tr("Workspace tools")}>
           {groups.map(group => {
             const visible = group.items.filter(item => matches.includes(item));
             if (!visible.length) return null;
             return <div key={group.title} className="tool-group">
-              <h3>{group.title}</h3>
+              <h3>{tr(group.title)}</h3>
               {visible.map(([id, label, Icon]) => (
                 <button key={id} aria-current={activeTab === id ? 'page' : undefined} onClick={() => choose(id)}>
-                  <Icon size={17} />{label}
+                  <Icon size={17} />{tr(label)}
                   {activeTab === id && <Check size={14} className="nav-check" />}
                 </button>
               ))}
             </div>;
           })}
-          {!matches.length && <p role="status">No matching tools</p>}
+          {!matches.length && <p role="status">{tr("No matching tools")}</p>}
         </nav>
         {import.meta.env.VITE_DEMO === '1' &&
           <button className="reset-demo" onClick={() => window.location.reload()}>
-            <RotateCcw size={15} /> Reset demo
+            <RotateCcw size={15} /> {tr("Reset demo")}
           </button>}
       </div>
     </aside>

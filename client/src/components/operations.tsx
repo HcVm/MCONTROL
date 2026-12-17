@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import type { ReactNode } from 'react';
 import { demo } from './operationsApi';
 import { RefreshCw } from 'lucide-react';
@@ -34,12 +35,12 @@ export function Page({
           {refresh && (
             <button className="btn btn-secondary" disabled={busy} onClick={refresh}>
               <RefreshCw size={15} />
-              Refresh
+              {tr("Refresh")}
             </button>
           )}
         </div>
       </header>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{tr(error)}</p>}
       {children}
     </div>
   );

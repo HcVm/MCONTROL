@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { Table2, Pencil, Trash2 } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 
@@ -14,12 +15,12 @@ export const DbExplorer: React.FC<DbExplorerProps> = ({ projectIndex, project })
       <header className="overview-title">
         <div>
           <div className="project-line">{project.projectName}</div>
-          <h1>DB Explorer</h1>
+          <h1>{tr("DB Explorer")}</h1>
         </div>
-        <select aria-label="Environment" value={selectedEnv} onChange={(e) => setSelectedEnv(e.target.value)}>
+        <select aria-label={tr("Environment")} value={selectedEnv} onChange={(e) => setSelectedEnv(e.target.value)}>
           {envList.map((env) => (
             <option key={env} value={env}>
-              {env}
+              {tr(env)}
             </option>
           ))}
         </select>
@@ -32,7 +33,7 @@ export const DbExplorer: React.FC<DbExplorerProps> = ({ projectIndex, project })
           driver={project.environments[selectedEnv]?.db?.type}
         />
       ) : (
-        <p>Configure a database environment in Settings.</p>
+        <p>{tr("Configure a database environment in Settings.")}</p>
       )}
     </div>
   );
@@ -111,12 +112,12 @@ function Database({
       });
       const data = await res.json();
       if (signal?.aborted) return;
-      if (!res.ok) throw new Error(data.error || 'Query failed.');
+      if (!res.ok) throw new Error(data.error || tr('Query failed.'));
       setColumns(data.columns || []);
       setRows(data.rows || []);
       setPreview(isPreview);
     } catch (e) {
-      if (!signal?.aborted) setErrorMsg(e instanceof Error ? e.message : 'Query failed.');
+      if (!signal?.aborted) setErrorMsg(e instanceof Error ? e.message : tr('Query failed.'));
     } finally {
       if (!signal?.aborted) setExecuting(false);
     }
@@ -139,14 +140,14 @@ function Database({
         const res = await fetch(base + (schema ? 'schema/' : 'tables/') + selectedEnv, { signal });
         const data = await res.json();
         if (signal.aborted) return;
-        if (!res.ok) throw new Error(data.error || 'Could not connect.');
+        if (!res.ok) throw new Error(data.error || tr('Could not connect.'));
         if (schema) setSchemaSummary(data.tables || []);
         else {
           setTables(data);
           if (data.length && !selectedTable) await executeSelectTable(data[0], signal);
         }
       } catch (e) {
-        if (!signal.aborted) setErrorMsg(e instanceof Error ? e.message : 'Database unavailable.');
+        if (!signal.aborted) setErrorMsg(e instanceof Error ? e.message : tr('Database unavailable.'));
       } finally {
         if (!signal.aborted) {
           setLoadingTables(false);
@@ -194,10 +195,10 @@ function Database({
         setShowAddModal(false);
         await executeSelectTable(selectedTable);
       } else {
-        setErrorMsg(result.error || 'Failed to insert row.');
+        setErrorMsg(result.error || tr('Failed to insert row.'));
       }
     } catch (err) {
-      setErrorMsg('Error saving new record.');
+      setErrorMsg(tr('Error saving new record.'));
     } finally {
       setWriting(false);
     }
@@ -208,7 +209,7 @@ function Database({
     setErrorMsg('');
     const keyCol = getKeyField();
     if (!keyCol) {
-      setErrorMsg('No key field identified to perform update.');
+      setErrorMsg(tr('No key field identified to perform update.'));
       return;
     }
 
@@ -230,10 +231,10 @@ function Database({
         setEditingRow(null);
         await executeSelectTable(selectedTable);
       } else {
-        setErrorMsg(result.error || 'Failed to update row.');
+        setErrorMsg(result.error || tr('Failed to update row.'));
       }
     } catch (err) {
-      setErrorMsg('Error updating record.');
+      setErrorMsg(tr('Error updating record.'));
     } finally {
       setWriting(false);
     }
@@ -242,10 +243,10 @@ function Database({
   const handleDeleteRow = async (row: any) => {
     const keyCol = getKeyField();
     if (!keyCol) {
-      alert('Cannot delete: no key column identified.');
+      alert(tr('Cannot delete: no key column identified.'));
       return;
     }
-    if (!confirm('Delete ' + selectedTable + ' row ' + row[keyCol] + ' in ' + selectedEnv + '?')) return;
+    if (!confirm(tr('Delete ') + selectedTable + tr(' row ') + row[keyCol] + tr(' in ') + tr(selectedEnv) + '?')) return;
     setWriting(true);
 
     setErrorMsg('');
@@ -262,10 +263,10 @@ function Database({
       if (res.ok) {
         await executeSelectTable(selectedTable);
       } else {
-        setErrorMsg(result.error || 'Failed to delete row.');
+        setErrorMsg(result.error || tr('Failed to delete row.'));
       }
     } catch (err) {
-      setErrorMsg('Error deleting record.');
+      setErrorMsg(tr('Error deleting record.'));
     } finally {
       setWriting(false);
     }
@@ -273,27 +274,27 @@ function Database({
 
   return (
     <div>
-      <nav className="tool-tabs" aria-label="Database views">
+      <nav className="tool-tabs" aria-label={tr("Database views")}>
         <button
           disabled={writing || executing}
           aria-pressed={activeSubTab === 'console'}
           onClick={() => setActiveSubTab('console')}
         >
-          Query console
+          {tr("Query console")}
         </button>
         <button
           disabled={writing || executing}
           aria-pressed={activeSubTab === 'erd'}
           onClick={() => setActiveSubTab('erd')}
         >
-          Schema
+          {tr("Schema")}
         </button>
       </nav>
       {errorMsg && (
         <p role="alert">
-          {errorMsg}{' '}
+          {tr(errorMsg)}{' '}
           <button className="btn btn-secondary" onClick={() => reload((v) => v + 1)}>
-            Reload tables
+            {tr("Reload tables")}
           </button>
         </p>
       )}
@@ -302,8 +303,8 @@ function Database({
           <div className="tool-panel table-picker">
             <input
               type="search"
-              aria-label="Find tables"
-              placeholder="Find tables"
+              aria-label={tr("Find tables")}
+              placeholder={tr("Find tables")}
               value={tableSearch}
               onChange={(e) => setTableSearch(e.target.value)}
             />
@@ -318,7 +319,7 @@ function Database({
                 {t}
               </button>
             ))}
-            {!visibleTables.length && <p>{loadingTables ? 'Loading…' : 'No matching tables.'}</p>}
+            {!visibleTables.length && <p>{loadingTables ? tr('Loading…') : tr('No matching tables.')}</p>}
           </div>
           <div>
             <form
@@ -330,7 +331,7 @@ function Database({
             >
               <textarea
                 rows={4}
-                aria-label="Query"
+                aria-label={tr("Query")}
                 spellCheck={false}
                 value={sqlQuery}
                 onChange={(e) => setSqlQuery(e.target.value)}
@@ -343,25 +344,25 @@ function Database({
               />
               <div className="tool-row" style={{ paddingInline: 14 }}>
                 <span>
-                  {demo ? 'Read-only demo · SELECT * FROM table LIMIT n' : driver + ' · Ctrl + Enter'}
+                  {demo ? tr('Read-only demo · SELECT * FROM table LIMIT n') : driver + tr(' · Ctrl + Enter')}
                 </span>
                 <button
                   className="btn btn-primary"
                   disabled={writing || loadingTables || executing || !sqlQuery.trim()}
                 >
-                  {executing ? 'Running…' : 'Run query'}
+                  {executing ? tr('Running…') : tr('Run query')}
                 </button>
               </div>
             </form>
             <div className="glass-panel" style={{ ...styles.resultsPanel, marginTop: 16 }}>
               <div className="tool-row" style={{ paddingInline: 0 }}>
                 <strong>
-                  {visibleRows.length} / {rows.length} rows
+                  {visibleRows.length} / {rows.length} {tr("rows")}
                 </strong>
                 <input
                   type="search"
-                  aria-label="Filter rows"
-                  placeholder="Filter rows"
+                  aria-label={tr("Filter rows")}
+                  placeholder={tr("Filter rows")}
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                 />
@@ -373,7 +374,7 @@ function Database({
                       setShowAddModal(true);
                     }}
                   >
-                    Add row
+                    {tr("Add row")}
                   </button>
                 )}
               </div>
@@ -397,7 +398,7 @@ function Database({
                           </th>
                         ))}
                         {writable && getKeyField() && (
-                          <th style={{ ...styles.gridTh, textAlign: 'right' }}>Actions</th>
+                          <th style={{ ...styles.gridTh, textAlign: 'right' }}>{tr("Actions")}</th>
                         )}
                       </tr>
                     </thead>
@@ -416,14 +417,14 @@ function Database({
                               <button
                                 onClick={() => handleStartEditRow(row)}
                                 style={styles.actionBtn}
-                                title="Edit Row"
+                                title={tr("Edit Row")}
                               >
                                 <Pencil size={15} />
                               </button>
                               <button
                                 onClick={() => handleDeleteRow(row)}
                                 style={{ ...styles.actionBtn, marginLeft: '8px' }}
-                                title="Delete Row"
+                                title={tr("Delete Row")}
                               >
                                 <Trash2 size={15} />
                               </button>
@@ -435,7 +436,7 @@ function Database({
                   </table>
                 ) : (
                   <div style={styles.emptyGrid}>
-                    {executing ? 'Loading rows…' : filter ? 'No matching rows.' : 'No records returned.'}
+                    {executing ? tr('Loading rows…') : filter ? tr('No matching rows.') : tr('No records returned.')}
                   </div>
                 )}
               </div>
@@ -445,7 +446,7 @@ function Database({
       ) : (
         <div className="glass-panel" style={styles.erdContainer}>
           {loadingSchema ? (
-            <div style={styles.loadingText}>Fetching database schema relationships...</div>
+            <div style={styles.loadingText}>{tr("Fetching database schema relationships...")}</div>
           ) : schemaSummary.length > 0 ? (
             <div style={styles.erdGrid}>
               {schemaSummary.map((t) => {
@@ -477,7 +478,7 @@ function Database({
                       <span style={styles.erdTableName}>
                         <Table2 size={14} /> {t.name}
                       </span>
-                      {t.rows !== undefined && <span style={styles.erdRowCount}>{t.rows} records</span>}
+                      {t.rows !== undefined && <span style={styles.erdRowCount}>{t.rows} {tr("records")}</span>}
                     </div>
                     <div style={styles.erdColumnsList}>
                       {t.columns &&
@@ -499,7 +500,7 @@ function Database({
                               {rel && (
                                 <span
                                   style={styles.erdRelationBadge}
-                                  title={`Implied relationship to ${rel.targetTable}`}
+                                  title={`${tr("Implied relationship to ")}${rel.targetTable}`}
                                 >
                                   🔗 {rel.targetTable}
                                 </span>
@@ -513,7 +514,7 @@ function Database({
               })}
             </div>
           ) : (
-            <div style={styles.noTables}>No database tables detected in this environment schema.</div>
+            <div style={styles.noTables}>{tr("No database tables detected in this environment schema.")}</div>
           )}
         </div>
       )}
@@ -522,15 +523,15 @@ function Database({
       {showAddModal && (
         <div style={styles.modalOverlay}>
           <div style={styles.modalContent}>
-            {errorMsg && <p role="alert">{errorMsg}</p>}
-            <h3 style={styles.modalTitle}>Add New Row to {selectedTable}</h3>
+            {errorMsg && <p role="alert">{tr(errorMsg)}</p>}
+            <h3 style={styles.modalTitle}>{tr("Add New Row to")} {selectedTable}</h3>
             <form onSubmit={handleSaveNewRow}>
               {columns.map((col) => {
                 const isKey = col === 'id' || col === '_id';
                 return (
                   <div key={col} style={styles.formGroup}>
                     <label style={styles.formLabel}>
-                      {col} {isKey ? '(Key - Leave empty if auto-generated)' : ''}
+                      {col} {isKey ? tr('(Key - Leave empty if auto-generated)') : ''}
                     </label>
                     <input
                       type="text"
@@ -543,10 +544,10 @@ function Database({
               })}
               <div style={styles.modalActions}>
                 <button type="button" className="btn btn-secondary" onClick={() => setShowAddModal(false)}>
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button type="submit" disabled={writing} className="btn btn-primary">
-                  Save Row
+                  {tr("Save Row")}
                 </button>
               </div>
             </form>
@@ -558,15 +559,15 @@ function Database({
       {showEditModal && (
         <div style={styles.modalOverlay}>
           <div style={styles.modalContent}>
-            {errorMsg && <p role="alert">{errorMsg}</p>}
-            <h3 style={styles.modalTitle}>Edit Row in {selectedTable}</h3>
+            {errorMsg && <p role="alert">{tr(errorMsg)}</p>}
+            <h3 style={styles.modalTitle}>{tr("Edit Row in")} {selectedTable}</h3>
             <form onSubmit={handleSaveEditRow}>
               {columns.map((col) => {
                 const isKey = col === 'id' || col === '_id' || col === getKeyField();
                 return (
                   <div key={col} style={styles.formGroup}>
                     <label style={styles.formLabel}>
-                      {col} {isKey ? '(Primary Key - Read only)' : ''}
+                      {col} {isKey ? tr('(Primary Key - Read only)') : ''}
                     </label>
                     <input
                       type="text"
@@ -590,10 +591,10 @@ function Database({
                     setEditingRow(null);
                   }}
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button type="submit" disabled={writing} className="btn btn-primary">
-                  Update Row
+                  {tr("Update Row")}
                 </button>
               </div>
             </form>

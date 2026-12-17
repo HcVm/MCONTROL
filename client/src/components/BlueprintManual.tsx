@@ -1,3 +1,4 @@
+import { tr, matchesText } from '../language';
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Page } from './operations';
@@ -79,65 +80,62 @@ const topics = [
 ];
 export function BlueprintManual({ navigate }: { navigate: (id: string) => void }) {
   const [search, find] = useState('');
-  const visible = topics.filter((t) => t.join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const visible = topics.filter((t) => matchesText(t.slice(1).map(tr).join(' '),search) || matchesText(t.join(' '),search));
   return (
     <Page title="Manual" subtitle="MCONTROL" error="">
       <div className="op-bar">
         <input
           type="search"
-          placeholder="Search the manual"
+          placeholder={tr("Search the manual")}
           value={search}
           onChange={(e) => find(e.target.value)}
         />
-        <small>{visible.length} guides</small>
+        <small>{visible.length} {tr("guides")}</small>
       </div>
       <div className="op-split setup">
         <section className="op-panel">
           {visible.map(([id, title, task, copy]) => (
             <details key={id} name="guides" open={visible.length === 1}>
               <summary>
-                {title} · {task}
+                {tr(title)} · {tr(task)}
               </summary>
-              <p>{copy}</p>
+              <p>{tr(copy)}</p>
               <div className="op-line">
                 <button onClick={() => navigate(id)}>
-                  Open {title}
+                  {tr("Open")} {tr(title)}
                   <ArrowUpRight />
                 </button>
               </div>
             </details>
           ))}
-          {!visible.length && <p>No matching guides.</p>}
+          {!visible.length && <p>{tr("No matching guides.")}</p>}
         </section>
         <section className="op-panel">
-          <h2>{demo ? 'Explore the demo' : 'Workspace essentials'}</h2>
+          <h2>{demo ? tr('Explore the demo') : tr('Workspace essentials')}</h2>
           <p>
             {demo
-              ? 'All changes stay in this tab. Reset demo restores the sample data. The demo cannot access your files, run shell commands or contact external services.'
-              : 'The React client connects to the MCONTROL server on localhost:5000. Project paths are resolved on the server. Keep config.json and server_config.json out of version control.'}
+              ? tr('All changes stay in this tab. Reset demo restores the sample data. The demo cannot access your files, run shell commands or contact external services.')
+              : tr('The React client connects to the MCONTROL server on localhost:5000. Project paths are resolved on the server. Keep config.json and server_config.json out of version control.')}
           </p>
           <div className="op-line">
-            <kbd>Ctrl + K</kbd> Find a tool
+            <kbd>Ctrl + K</kbd> {tr("Find a tool")}
           </div>
           <div className="op-line">
-            <kbd>Esc</kbd> Close the navigation menu
+            <kbd>Esc</kbd> {tr("Close the navigation menu")}
           </div>
           <details>
-            <summary>Configuration and data flow</summary>
+            <summary>{tr("Configuration and data flow")}</summary>
             <p>
-              Each project maps a Git directory, a migrations folder and named environments. Each environment
-              has a database driver, connection string and optional API URL.
+              {tr("Each project maps a Git directory, a migrations folder and named environments. Each environment has a database driver, connection string and optional API URL.")}
             </p>
             <p>
-              Scripts run in a separate process. The server keeps a rolling output buffer. Webhooks received
-              at /api/webhooks/listener share one inbox across projects.
+              {tr("Scripts run in a separate process. The server keeps a rolling output buffer. Webhooks received at /api/webhooks/listener share one inbox across projects.")}
             </p>
           </details>
           <details>
-            <summary>Remote access</summary>
+            <summary>{tr("Remote access")}</summary>
             <p>
-              Remote requests require an enabled server and a bearer token. Rotating a token invalidates the
-              previous one. Use a trusted encrypted connection and stop the tunnel when finished.
+              {tr("Remote requests require an enabled server and a bearer token. Rotating a token invalidates the previous one. Use a trusted encrypted connection and stop the tunnel when finished.")}
             </p>
           </details>
         </section>

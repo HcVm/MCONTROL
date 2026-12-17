@@ -1,3 +1,4 @@
+import { tr } from '../language';
 import { useCallback, useEffect, useState } from 'react';
 import { Clock3, Cpu, Database, Globe, MemoryStick, RefreshCw, Square, Terminal, ArrowUpRight } from 'lucide-react';
 
@@ -45,7 +46,7 @@ export function Dashboard({ project, projectIndex, healthData, loading, onRefres
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (!Array.isArray(data?.activeProcesses) || !Number.isFinite(data.systemUptime)
-        || !Number.isFinite(data.memoryUsage)) throw new Error('Incomplete diagnostics');
+        || !Number.isFinite(data.memoryUsage)) throw new Error(tr('Incomplete diagnostics'));
       if (!signal?.aborted) {
         setStats(data);
         setUnavailable(false);
@@ -67,7 +68,7 @@ export function Dashboard({ project, projectIndex, healthData, loading, onRefres
   }, [refreshStats]);
 
   async function stop(process: ProcessInfo) {
-    if (!window.confirm('Stop ' + process.scriptName + ' in ' + project.projectName + '?')) return;
+    if (!window.confirm(tr('Stop ') + process.scriptName + tr(' in ') + project.projectName + '?')) return;
     setStopping(process.key);
     setError('');
     try {
@@ -79,7 +80,7 @@ export function Dashboard({ project, projectIndex, healthData, loading, onRefres
       if (!response.ok) throw new Error();
       await refreshStats();
     } catch {
-      setError('Could not stop ' + process.scriptName + '. Check your server connection.');
+      setError(tr('Could not stop ') + process.scriptName + tr('. Check your server connection.'));
     } finally {
       setStopping(null);
     }
@@ -94,79 +95,79 @@ export function Dashboard({ project, projectIndex, healthData, loading, onRefres
       <header className="overview-title">
         <div>
           <div className="project-line">{project.projectName} {demo && <span>Demo</span>}</div>
-          <h1>Environments</h1>
+          <h1>{tr("Environments")}</h1>
         </div>
         <button className="btn btn-secondary" disabled={loading} onClick={() => { onRefresh(); refreshStats(); }}>
-          <RefreshCw size={15} /> {loading ? 'Checking…' : 'Refresh'}
+          <RefreshCw size={15} /> {loading ? tr('Checking…') : tr('Refresh')}
         </button>
       </header>
 
-      <section className="telemetry" aria-label="Host diagnostics">
+      <section className="telemetry" aria-label={tr("Host diagnostics")}>
         <div>
-          <h3><Cpu /> CPU usage</h3>
+          <h3><Cpu /> {tr("CPU usage")}</h3>
           <strong>{stats?.cpuLoad == null ? '—' : stats.cpuLoad + '%'}</strong>
-          <small>{stats ? stats.cpuCount + ' cores' : 'Awaiting data'}</small>
-          <meter aria-label="CPU usage" max={100} value={stats?.cpuLoad ?? 0} />
+          <small>{stats ? stats.cpuCount + tr(' cores') : tr('Awaiting data')}</small>
+          <meter aria-label={tr("CPU usage")} max={100} value={stats?.cpuLoad ?? 0} />
         </div>
         <div>
-          <h3><MemoryStick /> Memory</h3>
+          <h3><MemoryStick /> {tr("Memory")}</h3>
           <strong>{stats ? stats.memoryUsage + '%' : '—'}</strong>
           <small>{stats && stats.usedMemoryGB + ' / ' + stats.totalMemoryGB + ' GB'}</small>
-          <meter aria-label="Memory usage" max={100} value={stats?.memoryUsage ?? 0} />
+          <meter aria-label={tr("Memory usage")} max={100} value={stats?.memoryUsage ?? 0} />
         </div>
         <div>
-          <h3><Clock3 /> Host uptime</h3>
+          <h3><Clock3 /> {tr("Host uptime")}</h3>
           <strong>{stats ? uptime(stats.systemUptime) : '—'}</strong>
-          <small className="poll-state">{unavailable ? 'Disconnected' : stats ? (demo ? 'Simulated activity' : 'Updates every 3s') : 'Connecting…'}</small>
+          <small className="poll-state">{unavailable ? tr('Disconnected') : stats ? (demo ? tr('Simulated activity') : tr('Updates every 3s')) : tr('Connecting…')}</small>
         </div>
       </section>
-      {unavailable && <p role="alert">Host metrics unavailable. Check the MCONTROL server.</p>}
+      {unavailable && <p role="alert">{tr("Host metrics unavailable. Check the MCONTROL server.")}</p>}
 
       <section className="service-section">
-        <h2>Service health</h2>
+        <h2>{tr("Service health")}</h2>
         <div className="service-grid">
           {endpoints.map(([name, config]) => {
             const status = healthData?.[name];
             const online = status?.db.connected && (!config.apiUrl || status.api.status === 'healthy');
             return <article key={name}>
-              <header><h3>{name}</h3>
+              <header><h3>{tr(name)}</h3>
                 <span className={'health ' + (!status ? 'unknown' : online ? 'online' : 'offline')}>
-                  {!status ? (loading ? 'Checking' : 'Unavailable') : online ? 'Operational' : 'Degraded'}
+                  {!status ? (loading ? tr('Checking') : tr('Unavailable')) : online ? tr('Operational') : tr('Degraded')}
                 </span>
               </header>
               <div className="service">
-                <Database /><div><strong>{config.db.type}</strong><small>{status ? status.db.connected ? 'Connected' : 'Disconnected' : 'Database'}</small></div>
+                <Database /><div><strong>{config.db.type}</strong><small>{status ? status.db.connected ? tr('Connected') : tr('Disconnected') : tr('Database')}</small></div>
                 <span>{status?.db.connected ? status.db.latencyMs + ' ms' : '—'}</span>
               </div>
               {status?.db.error && <p role="alert">{status.db.error}</p>}
               <div className="service">
-                <Globe /><div><strong>API</strong><small title={config.apiUrl}>{config.apiUrl || 'Unconfigured'}</small></div>
-                <span>{!config.apiUrl || !status ? '—' : status.api.status === 'healthy' ? status.api.latencyMs + ' ms' : 'Offline'}</span>
+                <Globe /><div><strong>API</strong><small title={config.apiUrl}>{config.apiUrl || tr('Unconfigured')}</small></div>
+                <span>{!config.apiUrl || !status ? '—' : status.api.status === 'healthy' ? status.api.latencyMs + ' ms' : tr('Offline')}</span>
               </div>
             </article>;
           })}
         </div>
-        {!endpoints.length && <button className="btn" onClick={() => onNavigate('settings')}>Configure environments</button>}
+        {!endpoints.length && <button className="btn" onClick={() => onNavigate('settings')}>{tr("Configure environments")}</button>}
       </section>
 
       <section className="process-section">
         <header>
-          <h2>Running tasks {stats && <small>{processes.length}</small>}</h2>
-          <button onClick={() => onNavigate('unifiedlogs')}>View logs <ArrowUpRight size={15} /></button>
+          <h2>{tr("Running tasks")} {stats && <small>{processes.length}</small>}</h2>
+          <button onClick={() => onNavigate('unifiedlogs')}>{tr("View logs")} <ArrowUpRight size={15} /></button>
         </header>
         <div className="process-list">
           {processes.map(proc => <div key={proc.key}>
             <Terminal size={16} /><strong>{proc.scriptName}</strong>
             <small>PID {proc.pid ?? '—'}</small>
-            <button disabled={!!stopping || unavailable} onClick={() => stop(proc)} aria-label={'Stop ' + proc.scriptName}>
-              <Square size={12} />{stopping === proc.key ? 'Stopping…' : 'Stop'}
+            <button disabled={!!stopping || unavailable} onClick={() => stop(proc)} aria-label={tr('Stop ') + proc.scriptName}>
+              <Square size={12} />{stopping === proc.key ? tr('Stopping…') : tr('Stop')}
             </button>
           </div>)}
-          {!processes.length && <div>{stats ? 'No tasks running' : 'Waiting for task data'}
-            <button onClick={() => onNavigate('tasks')}>Tasks Console <ArrowUpRight size={15} /></button>
+          {!processes.length && <div>{stats ? tr('No tasks running') : tr('Waiting for task data')}
+            <button onClick={() => onNavigate('tasks')}>{tr("Tasks Console")} <ArrowUpRight size={15} /></button>
           </div>}
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{tr(error)}</p>}
       </section>
     </div>
   );
