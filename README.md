@@ -12,18 +12,22 @@ MCONTROL reúne **Git, bases de datos, procesos y Docker** en una interfaz web q
 
 ## Arquitectura
 
-```mermaid
-flowchart TB
-    UI[Panel React · 5173] --> API[API Express · 5000]
-    API --> Git[Repositorio Git]
-    API --> PM[Gestor de procesos]
-    API --> DB[Selector de controlador]
-    API --> CLI[Docker CLI]
-    PM --> OUT[Salida por proyecto y script]
-    DB --> P[(PostgreSQL)]
-    DB --> M[(MySQL)]
-    DB --> D[(MongoDB)]
-```
+**[Abrir el diagrama interactivo de MCONTROL ↗](https://hcvm.github.io/MCONTROL/)** · [Descargar HTML](https://github.com/HcVm/MCONTROL/raw/main/diagrams/index.html) · [Fuente JSON](diagrams/architecture.json)
+
+<a href="https://hcvm.github.io/MCONTROL/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="diagrams/dark.png">
+    <img src="diagrams/light.png" alt="MCONTROL · Herramientas del servidor local. Abrir el diagrama interactivo.">
+  </picture>
+</a>
+
+Elige un recorrido en la barra superior o selecciona un componente para ver sus conexiones y abrir su código en GitHub.
+
+- **Ejecutar un script** · El gestor distingue cada ejecución por proyecto y nombre de script.
+- **Explorar datos** · El motor configurado determina el controlador que usará el servidor.
+- **Revisar el entorno** · El servidor trabaja con repositorios, contenedores y archivos locales. La demo simula estas operaciones.
+
+Para explorar el mapa sin conexión, descarga el HTML y ábrelo en el navegador. Los enlaces al código requieren conexión. Las explicaciones están en español y los controles del visor en inglés.
 
 ### Qué ocurre al pulsar Ejecutar
 

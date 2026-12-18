@@ -1,0 +1,274 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "MCONTROL · Herramientas del servidor local",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/HcVm/MCONTROL",
+      "revision": "668fcc8f48281528ff42ab56fd36544ebc7a7e53"
+    },
+    "views": [
+      {
+        "id": "run",
+        "label": "Ejecutar un script",
+        "focus": [
+          "ui",
+          "api",
+          "proc",
+          "child"
+        ],
+        "note": "El gestor distingue cada ejecución por proyecto y nombre de script."
+      },
+      {
+        "id": "data",
+        "label": "Explorar datos",
+        "focus": [
+          "ui",
+          "api",
+          "factory",
+          "db"
+        ],
+        "note": "El motor configurado determina el controlador que usará el servidor."
+      },
+      {
+        "id": "ops",
+        "label": "Revisar el entorno",
+        "focus": [
+          "ui",
+          "api",
+          "git",
+          "docker",
+          "env"
+        ],
+        "note": "El servidor trabaja con repositorios, contenedores y archivos locales. La demo simula estas operaciones."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "Panel React",
+      "sublabel": "Vite · 5173",
+      "pos": [
+        45,
+        242
+      ],
+      "size": [
+        196,
+        82
+      ],
+      "sources": [
+        {
+          "path": "client/src/App.tsx"
+        }
+      ],
+      "brand": "react"
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API Express",
+      "sublabel": "HTTP · 5000",
+      "pos": [
+        359,
+        242
+      ],
+      "size": [
+        196,
+        82
+      ],
+      "sources": [
+        {
+          "path": "server/src/index.ts"
+        }
+      ]
+    },
+    {
+      "id": "proc",
+      "type": "backend",
+      "label": "Procesos",
+      "sublabel": "Proyecto y script",
+      "pos": [
+        673,
+        242
+      ],
+      "size": [
+        196,
+        82
+      ],
+      "sources": [
+        {
+          "path": "server/src/process/processManager.ts"
+        }
+      ]
+    },
+    {
+      "id": "child",
+      "type": "external",
+      "label": "Proceso hijo",
+      "sublabel": "Salida y errores",
+      "pos": [
+        987,
+        242
+      ],
+      "size": [
+        196,
+        82
+      ],
+      "sources": [
+        {
+          "path": "server/src/process/processManager.ts"
+        }
+      ]
+    },
+    {
+      "id": "git",
+      "type": "backend",
+      "label": "Servicio Git",
+      "sublabel": "Ramas y cambios",
+      "pos": [
+        359,
+        45
+      ],
+      "size": [
+        196,
+        82
+      ],
+      "sources": [
+        {
+          "path": "server/src/git/gitService.ts"
+        }
+      ]
+    },
+    {
+      "id": "docker",
+      "type": "external",
+      "label": "Docker",
+      "sublabel": "Contenedores",
+      "pos": [
+        45,
+        45
+      ],
+      "size": [
+        196,
+        82
+      ],
+      "sources": [
+        {
+          "path": "server/src/index.ts"
+        }
+      ],
+      "brand": "docker"
+    },
+    {
+      "id": "factory",
+      "type": "backend",
+      "label": "Controladores",
+      "sublabel": "Selección por motor",
+      "pos": [
+        359,
+        439
+      ],
+      "size": [
+        196,
+        82
+      ],
+      "sources": [
+        {
+          "path": "server/src/db/driverFactory.ts"
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "Bases de datos",
+      "sublabel": "Postgres · MySQL · MongoDB",
+      "pos": [
+        673,
+        439
+      ],
+      "size": [
+        196,
+        82
+      ],
+      "sources": [
+        {
+          "path": "server/src/db/driverFactory.ts"
+        }
+      ]
+    },
+    {
+      "id": "env",
+      "type": "backend",
+      "label": "Configuración",
+      "sublabel": "Archivos .env",
+      "pos": [
+        45,
+        439
+      ],
+      "size": [
+        196,
+        82
+      ],
+      "sources": [
+        {
+          "path": "server/src/env/envService.ts"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "ui",
+      "to": "api",
+      "label": "HTTP"
+    },
+    {
+      "from": "api",
+      "to": "proc",
+      "label": "Ejecutar"
+    },
+    {
+      "from": "proc",
+      "to": "child",
+      "label": "spawn"
+    },
+    {
+      "from": "api",
+      "to": "git",
+      "label": "Cambios",
+      "labelAt": [
+        477,
+        175
+      ]
+    },
+    {
+      "from": "api",
+      "to": "docker",
+      "label": "CLI",
+      "fromSide": "top"
+    },
+    {
+      "from": "api",
+      "to": "env",
+      "label": "Variables"
+    },
+    {
+      "from": "api",
+      "to": "factory",
+      "label": "Motor",
+      "labelAt": [
+        477,
+        380
+      ]
+    },
+    {
+      "from": "factory",
+      "to": "db",
+      "label": "Conexión"
+    }
+  ]
+}
