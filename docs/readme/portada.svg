@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 250" width="1080" height="250" role="img" aria-labelledby="hero">
+<title id="hero">MCONTROL · Git, procesos y bases de datos en un panel local.</title>
+<style>
+@media (prefers-reduced-motion: no-preference) {
+.move {animation:scan 3s ease-in-out infinite alternate}
+.blink {animation:pulse 1.6s ease-in-out infinite alternate}
+.float {animation:bob 2.5s ease-in-out infinite alternate}
+.draw {stroke-dasharray:118;animation:write 4s ease-in-out infinite}
+}
+@keyframes scan {to{transform:translateY(-61px)}}
+@keyframes pulse {to{opacity:.18}}
+@keyframes bob {to{transform:translateY(12px)}}
+@keyframes write {0%,100%{stroke-dashoffset:112}40%,75%{stroke-dashoffset:0}}
+</style>
+<rect width="1080" height="250" rx="22" fill="#141420"/>
+<g font-family="Arial, sans-serif">
+<text x="54" y="61" font-size="15" font-weight="bold" letter-spacing="3" fill="#b5aaff">HERRAMIENTAS DE DESARROLLO</text>
+<text x="50" y="146" font-size="73" font-weight="bold" font-family="Arial, sans-serif" letter-spacing="-2" fill="#f5f4ff">MCONTROL</text>
+<text x="54" y="199" font-size="23" fill="#f5f4ff">Git, procesos y bases de datos en un panel local.</text>
+<rect x="678" y="41" width="327" height="165" rx="16" fill="#222235" stroke="#44415c"/><g fill="#777291"><circle cx="704" cy="64" r="5"/><circle cx="723" cy="64" r="5"/><circle cx="742" cy="64" r="5"/></g><path d="M700 130h47l12-28 17 63 19-85 18 50h57l13-25 17 25h81" fill="none" stroke="#72e5b6" stroke-width="4" stroke-linejoin="round"/><text x="701" y="184" fill="#b5aaff" font-family="monospace" font-size="19">&gt; git status</text><path class="blink" stroke="white" stroke-width="10" d="M854 168v19"/>
+</g></svg>

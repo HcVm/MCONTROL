@@ -1,96 +1,78 @@
-# MCONTROL 🚀
+[![MCONTROL · Git, procesos y bases de datos en un panel local.](docs/readme/portada.svg)](https://hcvm-mcontrol-demo.vercel.app/)
 
-MCONTROL is a low-latency, console-free developer cockpit designed to centralize and automate local workspace utilities. It eliminates terminal friction for Git management, package scripts orchestration, database introspection, environment profiles parity auditing, and Docker container telemetry, wrapped in a premium glassmorphic interface.
+<div align="center">
 
----
+**[▶ Abrir la demo](https://hcvm-mcontrol-demo.vercel.app/)** &nbsp; · &nbsp; [Interfaz bilingüe](https://github.com/HcVm/MCONTROL/tree/codex/mcontrol-ui) &nbsp; · &nbsp; [Portafolio de Héctor Vega](https://hvega-portfolio.vercel.app/)
 
-## 🏗️ Getting Started & Installation
+React · Vite · TypeScript · Express · Docker
 
-### Prerequisites
-Before running the system, ensure you have the following installed on your host system:
-- **Node.js** v20.0 or higher
-- **pnpm** (preferred package manager)
-- **Git CLI** (added to your system PATH)
-- **Docker Engine** (optional, for Docker cockpit integration)
+</div>
 
-### Installation Steps
-1. Clone the project repository and navigate into the workspace directory:
-   ```bash
-   cd MCONTROL
-   ```
-2. Install dependencies for the orchestrator, client, and server packages:
-   ```bash
-   pnpm install
-   pnpm -C server install
-   pnpm -C client install
-   ```
+**Una tienda, tres entornos y un pedido que no termina de procesarse.** MCONTROL reúne el estado de los servicios, los registros y los cambios de Git para que puedas investigar el problema desde el mismo panel.
 
----
+## Sigue el pedido 1042
 
-## 🎛️ Execution Modes
+1. En **Entornos**, compara la latencia de la API y la base de datos en local, preproducción y producción.
+2. Abre **Registros unificados** y filtra por `1042`. Encontrarás la solicitud de pago y la confirmación del proceso `worker`.
+3. En **Flujo de Git**, abre las diferencias de `src/jobs/orders.ts`. Revisa cómo cambia el número de reintentos.
 
-### 1. Local Mode (Localhost Loopback)
-In Local Mode, the dashboard runs entirely on your local machine and accepts connections only from the localhost loopback interface.
+[![Panel de entornos, uso de CPU, memoria y procesos de la tienda de ejemplo](docs/readme/entornos.jpg)](https://hcvm-mcontrol-demo.vercel.app/)
 
-To start both the client and server concurrently:
+<details>
+<summary><strong>Ver el panel de Git y los archivos modificados</strong></summary>
+
+![Flujo de Git con selección de archivos e historial de commits](docs/readme/git.jpg)
+
+</details>
+
+> [!NOTE]
+> Las capturas corresponden a la [demo bilingüe](https://github.com/HcVm/MCONTROL/tree/codex/portfolio-demo). Sus operaciones se simulan en la pestaña. **Reiniciar demo** restaura los datos. La [interfaz renovada del cliente local](https://github.com/HcVm/MCONTROL/tree/codex/mcontrol-ui) está en una rama independiente de `main`.
+
+## Qué controla el panel local
+
+| Herramienta | Uso | Código |
+| --- | --- | --- |
+| Git | Comparar ramas, revisar diferencias y preparar líneas para un commit | [Servicio Git](server/src/git/gitService.ts) |
+| Procesos | Ejecutar scripts, consultar su salida y detener tareas | [Gestor de procesos](server/src/process/processManager.ts) |
+| Datos | Explorar tablas, consultar el esquema y revisar migraciones por entorno | [Controladores de base de datos](server/src/db) |
+| Configuración | Comparar claves de archivos `.env` y localizar variables ausentes | [Servicio de variables](server/src/env/envService.ts) |
+| Infraestructura | Consultar contenedores Docker y revisar solicitudes HTTP recibidas | [Servidor Express](server/src/index.ts) · [Webhooks](server/src/webhooks) |
+
+## Ejecutarlo en tu equipo
+
+Necesitas **Node.js 22**, **pnpm** y **Git**. Para administrar contenedores también necesitas Docker en ejecución.
+
 ```bash
+git clone --branch codex/mcontrol-ui https://github.com/HcVm/MCONTROL.git
+cd MCONTROL
+pnpm run install:all
 pnpm dev
 ```
-- **Vite Client Dashboard:** `http://localhost:5173`
-- **Express Backend Core:** `http://localhost:5000`
+
+Abre [el panel local](http://localhost:5173). El cliente Vite se comunica con la API de Express en el puerto `5000`. Para instalar la versión de `main`, omite `--branch codex/mcontrol-ui`.
+
+<details>
+<summary><strong>Registrar el primer repositorio y verificar la instalación</strong></summary>
+
+En **Ajustes → Registrar**, elige una carpeta de pruebas, indica la ruta de migraciones y comprueba la conexión local. Las rutas pertenecen al equipo que ejecuta el servidor. La estructura de cada proyecto está definida en [config.ts](server/src/config.ts).
+
+```bash
+pnpm -C client build
+pnpm -C server build
+pnpm -C server test --runInBand
+```
+
+</details>
+
+<details>
+<summary><strong>Acceso remoto y permisos del servidor</strong></summary>
+
+En la rama renovada, **Ajustes → Acceso** permite renovar el token y administrar el túnel. El token nuevo se muestra una sola vez. Guarda la configuración fuera de Git y desactiva el acceso remoto cuando termines.
+
+El servidor local ejecuta comandos con los permisos de su cuenta. Una operación de Git, una consulta SQL o un reinicio de Docker pueden modificar recursos reales. Para mostrar MCONTROL a terceros, comparte la demo pública.
+
+</details>
 
 ---
 
-### 2. Tunnel Mode (Secure Remote Control)
-Tunnel Mode allows you to share or inspect your local workspace cockpit securely from external devices (e.g. mobile devices, client presentations, remote environments) without port-forwarding routers.
-
-```
-External Device ──► public localtunnel URL ──► localhost:5000 ──► Bearer Auth Middleware (timingSafeEqual)
-                                                                            │
-                                                                   [Token valid? Yes]
-                                                                            │
-                                                                            ▼
-                                                                 Allow shell / git access
-```
-
-#### How to configure and use Secure Tunnels:
-1. Navigate to the **Settings** tab on the left sidebar.
-2. In the **Remote Control Settings** panel:
-   - Toggle **Enable Remote Access** to **Active**.
-   - Click the **Regenerate Access Token** button. 
-   - **IMPORTANT:** Copy the plaintext high-entropy Bearer token displayed on the screen. It is cached strictly in memory and will never be shown in plain text again (stored only as a SHA-256 hash on disk).
-3. Toggle **Enable Secure Tunneling** to **Active**.
-4. The backend will spawn a `localtunnel` background daemon process forwarding port 5000, parse out the secure public URL, and display it inside the settings HUD (e.g. `https://cool-dev-cockpit.loca.lt`).
-5. Open that public URL on your external device.
-6. The cockpit will load and present a **Visual Access Gateway Login Overlay**. Input your Bearer token and click **Unlock Cockpit** to authenticate and save the token securely inside your remote browser's LocalStorage.
-
----
-
-## 🚀 Technical Features Breakdown
-
-### 1. Git Pipeline & Delta Staging
-- **Annotated Releases:** Review local commit history, check remote tags, create annotated version releases, and push them to origins.
-- **Submodules Dashboard:** Visualizes git submodule commit tree offsets and runs initialization loops (`git submodule update --init --recursive`).
-- **Line-by-Line Staging:** Inside the visual Git Diff modal, select specific line checkboxes to stage code incrementally:
-  `git apply --cached --recount --whitespace=nowarn <patch>`
-
-### 2. Environment Variables Matrix & Security Scanner
-- **Profiles Parity:** Audits variables side-by-side (e.g. `.env.development` vs `.env.production`) to highlight missing values and sync keys with a single click.
-- **Active Secret Auditor:** Runs heuristics verifying if env files are listed inside `.gitignore`, audits credentials strength, flags placeholder values, and checks SSL protocol enforcement.
-
-### 3. Database Explorer & ERD Visualizer
-- **Tables Browser:** Read/Write records, execute queries, and modify tables via an interactive console.
-- **ERD Schema Introspection:** Generates an Entity-Relationship Diagram (ERD) mapping table models and identifying database relationships using suffix heuristics (`userId` / `user_id` $\rightarrow$ `users` table).
-
-### 4. Background Script Runner & Unified Logs
-- **Custom Scripts Runner:** Execute node tasks, build configurations, or custom CLI shell pipelines with command history tracking.
-- **Unified Logger:** Stream chronological stderr/stdout logs from all processes into a single unified terminal tab.
-
-### 5. Docker Cockpit
-- **Container Telemetry:** Queries local container metrics (status flags, mapped images, ports).
-- **Log Streaming:** Tails logs dynamically for active containers.
-- **Daemon Signals:** Triggers lifecycle operations (Start, Stop, Restart) from the GUI.
-
-### 6. Webhooks Dispatcher & Local Listener
-- **Dispatcher:** Sends custom JSON payloads to targeted urls, auditing latencies, headers, and response bodies.
-- **Wildcard Listener:** Intercepts incoming HTTP requests at `POST /api/webhooks/listener*` and caches request data in an in-memory queue to inspect payload bodies locally.
+**[Héctor Vega](https://github.com/HcVm)** &nbsp; · &nbsp; [LinkedIn](https://www.linkedin.com/in/hvega96/) &nbsp; · &nbsp; [Volver a MCONTROL ↗](https://hcvm-mcontrol-demo.vercel.app/)
